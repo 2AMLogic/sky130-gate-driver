@@ -72,6 +72,8 @@ starts the reviews over.
 design/        schematics (xschem)
 layout/        physical verification (DRC/LVS) + its tooling; artifact locations set by the adopted flow
 measurements/  silicon characterization (empty until tape-out)
+WORK_LOG.md    merged work history
+WORK_PLAN.md   backlog snapshot
 sim/           analog testbenches + PVT corner results
 spec/          ratified spec + decision records
 ```
