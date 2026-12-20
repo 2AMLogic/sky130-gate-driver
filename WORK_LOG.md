@@ -4,6 +4,14 @@ Chronological record of merged pull requests and closed issues.
 
 ## Entries
 
+### 2026-12-20
+
+- **PR #14**: feat: add break-before-make output stage with recorded benches
+- **PR #11**: feat: add hermetic gate-driver measurement extractors and CI
+- **Issue #15** (closed): Spec decision needed: does SOA.3's rail bound govern the HH gate-drive overshoot that SOA.1 flags?
+- **Issue #6** (closed): Implement the SKY130 non-overlapping pre-driver and 5 V push-pull output stage
+- **Issue #2** (closed): Bootstrap 45-corner SKY130 gate-driver SPICE testbench suite (delay, source/sink current, UVLO ramp, shoot-through, SOA) and CI
+
 ### 2026-12-19
 
 - **PR #9**: docs: draft the proposed target spec and its decision record
