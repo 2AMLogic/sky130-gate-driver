@@ -148,11 +148,12 @@ to decide through a decision record.
 
 ### NC-3: the known-bad variant fails
 
-`output_stage_nc3/records/20261220-071133-a46ead1.md` drives the same edge
-train into the same output devices with the cross-coupled feedback replaced by
-two inverters. It fails as a control must: dead time -3.53 ns (the pull-down
-gate crosses first), two overlapping transitions, `Q_ST` 0.683 nC on the
-falling edges. Had it passed, the `Q_ST` and dead-time checks would be broken.
+The [NC-3 record](../sim/output_stage_nc3/records/20261220-073432-c3705eb.md)
+uses the same edge train and output devices with two inverters in place of
+the cross-coupled feedback. Dead time reaches −3.53 ns, with two overlapping
+transitions. Falling-edge `Q_ST` reaches 0.683 nC against the 0.25 nC limit.
+The pull-down conducts up to 1.13957 times `C_LOAD × VDDH`, exceeding the
+1.02 upper bound.
 
 ## Simulation notes
 
