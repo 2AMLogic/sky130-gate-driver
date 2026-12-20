@@ -1,0 +1,13 @@
+* uvlo component bench: VDDH 0 -> 5.5 V -> 0 at 1 V/ms (spec section 5), IN high.
+* Harness fragment: models, corner sections, .temp and the control block are
+* supplied by sim/harness; the DUT subckts (design/uvlo.spice and
+* design/output_stage.spice) are inlined by sim/harness/uvlo.py ahead of this include.
+* The block senses VDDH only. The grid's supply point (vdd_val) fixes VDDL,
+* which this DUT does not take; the harness exports it with the traces only so
+* the quiescent current is read at the point's own level.
+VVH VDDH GND PWL(0 0 5.5m 5.5 11m 0)
+XU VDDH GND EN uvlo
+* XD: the output stage of #6 as the enable load, the driver whose OUT the
+* release level is read on; IN is the VDDH rail, the level shifter's high state
+XD VDDH EN VDDH GND OUT output_stage
+CLOAD OUT GND 1n
