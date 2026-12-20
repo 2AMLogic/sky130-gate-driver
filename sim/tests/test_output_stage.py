@@ -9,6 +9,7 @@ manifest is loaded through the generic validator.
 from __future__ import annotations
 
 import datetime
+import hashlib
 import io
 import re
 import shutil
@@ -229,20 +230,38 @@ class Export(unittest.TestCase):
 
     def test_export_appends_one_wrdata_line_after_the_lets(self):
         tb = tb_mod.load(SIM_DIR / "output_stage")
-        deck_tb, count = ost.exporting(tb, Path("/tmp/x/traces"))
+        deck_tb, count = ost.exporting(tb, "traces")
         self.assertEqual(count, 1)
         lines = deck_tb.analyses
-        self.assertTrue(lines[-1].startswith("wrdata /tmp/x/traces/0.dat "))
+        self.assertTrue(lines[-1].startswith("wrdata traces/0.dat "))
         self.assertEqual(lines[-2].split()[0], "let")
         exported = lines[-1].split()[2:]
         for name in ost.node_names("output_stage") + ost.let_vectors(tb.analyses):
             self.assertIn(f"v({name})" if not name.startswith(("ip_", "in_")) else name, exported)
 
+    def test_export_path_is_one_argument_even_in_a_spaced_checkout(self):
+        tb = tb_mod.load(SIM_DIR / "output_stage")
+        self.assertEqual(ost.exporting(tb, "traces")[0].analyses[-1].split()[1], "traces/0.dat")
+        with self.assertRaises(ost.BenchError):
+            ost.exporting(tb, "gate driver/traces")
+
+    def test_dut_is_captured_once_for_deck_and_digest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dut = Path(tmp) / "dut.spice"
+            dut.write_text(".subckt a b\n.ends\n")
+            with patch.object(ost, "DUT_PATH", dut):
+                data, digest = ost.read_dut()
+                lines = ost.dut_lines_from(data)
+                dut.write_text(".subckt a b\nR1 a b 1\n.ends\n")
+            self.assertEqual(lines(None), [".subckt a b\n.ends"])
+            self.assertEqual(digest, hashlib.sha256(data).hexdigest())
+            self.assertNotEqual(digest, hashlib.sha256(dut.read_bytes()).hexdigest())
+
     def test_export_refuses_two_analyses(self):
         tb = tb_mod.load(SIM_DIR / "output_stage")
         two = tb.__class__(**{**tb.__dict__, "analyses": ("tran 1n 2n", "tran 2n 4n")})
         with self.assertRaises(ost.BenchError):
-            ost.exporting(two, Path("/tmp/x/traces"))
+            ost.exporting(two, "traces")
 
 
 class Manifests(unittest.TestCase):
@@ -299,8 +318,9 @@ class ComponentBench(unittest.TestCase):
 
         def simulate(deck_tb, pdk, point, workdir, **kwargs):
             self.assertEqual((point.corner.name, point.temp_c, point.vdd), ("tt", 27, 5.0))
-            path = Path(deck_tb.analyses[-1].split()[1])
-            self.assertEqual(path, workdir / "traces" / "0.dat")
+            exported = deck_tb.analyses[-1].split()[1]
+            self.assertEqual(exported, "traces/0.dat")  # relative to ngspice's cwd
+            path = workdir / exported
             paths.append(path)
             path.write_text(str(len(paths)))
             return runner_mod.PointResult(point, status="ok")

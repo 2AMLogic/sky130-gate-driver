@@ -5,9 +5,8 @@ sim-harness-core scaffold (see `harness/README.md`) plus `gate_driver.py`, the
 block's measurement layer on top of it; `tests/` is the hermetic suite that
 proves those measurements read a waveform correctly.
 
-Nothing here is a DUT result yet. No schematic exists (issue #3), so no sim
-record has been written and no number below is evidence. What exists is the
-measurement machinery and the proof that it is right: an extractor that
+Output-stage component records are listed below. The measurement machinery
+comes with a proof that it is right: an extractor that
 mis-reads a trace would turn every later record into a confident wrong number,
 so the extractors are proven first, on synthetic waveforms with analytically
 known answers.

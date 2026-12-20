@@ -289,13 +289,18 @@ def read_wrdata(path: Path) -> tuple[list[float], dict[str, list[float]]]:
     return columns[0], traces
 
 
-def dut_lines(_pdk) -> list[str]:
-    """``extra_subckts`` callable: the DUT subckt, inlined verbatim."""
-    return [DUT_PATH.read_text().rstrip("\n")]
+def read_dut() -> tuple[bytes, str]:
+    """The DUT bytes, read once, and their sha256. The deck and the record
+    both use this one capture, so an edit during a run cannot make the record
+    name a different DUT from the one simulated."""
+    data = DUT_PATH.read_bytes()
+    return data, hashlib.sha256(data).hexdigest()
 
 
-def dut_sha256() -> str:
-    return hashlib.sha256(DUT_PATH.read_bytes()).hexdigest()
+def dut_lines_from(data: bytes):
+    """``extra_subckts`` callable: the captured DUT subckt, inlined verbatim."""
+    text = data.decode().rstrip("\n")
+    return lambda _pdk: [text]
 
 
 def let_vectors(analyses: tuple[str, ...]) -> list[str]:
@@ -308,14 +313,17 @@ def let_vectors(analyses: tuple[str, ...]) -> list[str]:
     return names
 
 
-def exporting(tb, trace_dir: Path):
+def exporting(tb, trace_dir: str):
     """``(copy of tb, number of exports)``: the same manifest with one
     ``wrdata`` line after its single analysis and the ``let`` lines that follow
-    it, naming ``trace_dir/0.dat``."""
+    it, naming ``trace_dir/0.dat``. ``trace_dir`` is relative to ngspice's
+    working directory, so a checkout path with a space stays one argument."""
+    if trace_dir != trace_dir.strip() or any(c.isspace() or c in "\"'" for c in trace_dir):
+        raise BenchError(f"trace directory {trace_dir!r} must be a plain relative name")
     if sum(1 for line in tb.analyses if line.split()[0] in ("tran", "dc", "op")) != 1:
         raise BenchError(f"{tb.experiment}: the bench exports one analysis, not {tb.analyses!r}")
     vectors = [f"v({name})" for name in node_names(tb.experiment)] + let_vectors(tb.analyses)
-    line = f"wrdata {trace_dir / '0.dat'} " + " ".join(vectors)
+    line = f"wrdata {trace_dir}/0.dat " + " ".join(vectors)
     return replace(tb, analyses=tb.analyses + (line,)), 1
 
 
@@ -459,10 +467,12 @@ def run(
         record_id, bundle = report_mod.reserve_record_id(REPO_ROOT, tb.experiment_dir, started, git)
     traces = workdir / "traces"
     traces.mkdir()
+    dut_bytes, dut_digest = read_dut()
+    lib_digest = hashlib.sha256(pdk.model_lib.read_bytes()).hexdigest()
     freeze(tb, bundle / "frozen" if bundle else workdir / "frozen")
-    deck_tb, exports = exporting(tb, traces)
+    deck_tb, exports = exporting(tb, "traces")
     result = run_point(
-        deck_tb, pdk, point, workdir, log_dir=bundle, extra_subckts=dut_lines, num_threads=1
+        deck_tb, pdk, point, workdir, log_dir=bundle, extra_subckts=dut_lines_from(dut_bytes), num_threads=1
     )
     if result.status == "ok" and len(list(traces.glob("*.dat"))) != exports:
         result.status, result.message = "failed", "a trace export is missing"
@@ -482,11 +492,14 @@ def run(
         cli._print_diagnostics(analysis["n_ok"], len(results), analysis["failures"], analysis["reconciliation"])
         ok = result.status == "ok" and analysis["reconciliation"]["complete"] and not analysis["failures"]
         return 0 if ok else 1
+    if hashlib.sha256(pdk.model_lib.read_bytes()).hexdigest() != lib_digest:
+        print("error: the model library changed during the run; record not written", file=sys.stderr)
+        return 1
     extra = {
         **tb.evidence.extra,
-        "DUT sha256": dut_sha256(),
+        "DUT sha256": dut_digest,
         "Library file": pdk.model_lib_rel,
-        "Library sha256": hashlib.sha256(pdk.model_lib.read_bytes()).hexdigest(),
+        "Library sha256": lib_digest,
         "SOURCES line": pdk.version,
         "Corner sections": "; ".join(f"{c.name}={','.join(c.sections)}" for c in selected),
     }
