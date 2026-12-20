@@ -30,7 +30,7 @@ restates ``spec/target-spec.md``. Stdlib only.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 import datetime as _dt
 import hashlib
 import math
@@ -42,7 +42,7 @@ from . import gate_driver as gd
 from . import report as report_mod
 from . import toolchain as toolchain_mod
 from .corners import build_grid, parse_corner_list, resolve_corners
-from .pdk import find_pdk
+from .pdk import Pdk, find_pdk
 from .runner import NgspiceMissing, ngspice_version, run_point
 from .testbench import freeze, load
 
@@ -289,6 +289,30 @@ def read_wrdata(path: Path) -> tuple[list[float], dict[str, list[float]]]:
     return columns[0], traces
 
 
+@dataclass(frozen=True)
+class PinnedPdk(Pdk):
+    """The PDK install as it stood at preflight: the path is resolved once, so
+    a symlink retargeted mid-run cannot move the run, the digest or the record
+    to another install, and ``version`` is the SOURCES line read once then."""
+
+    pinned_version: str = "unknown"
+
+    @property
+    def version(self) -> str:
+        return self.pinned_version
+
+
+def pin_pdk(pdk: Pdk) -> PinnedPdk:
+    values = {f.name: getattr(pdk, f.name) for f in fields(Pdk)}
+    values["path"] = pdk.path.resolve()
+    return PinnedPdk(**values, pinned_version=pdk.version)
+
+
+def installed_version(pdk: PinnedPdk) -> str:
+    """The SOURCES line now on disk at the pinned install."""
+    return Pdk.version.fget(pdk)
+
+
 def read_dut() -> tuple[bytes, str]:
     """The DUT bytes, read once, and their sha256. The deck and the record
     both use this one capture, so an edit during a run cannot make the record
@@ -441,7 +465,7 @@ def run(
         return 2
     points = build_grid(selected, temperatures, voltages)
     point = points[0]
-    pdk = find_pdk(SIM_DIR)
+    pdk = pin_pdk(find_pdk(SIM_DIR))
     ngspice = ngspice_version()
     pins = toolchain_mod.load_pins(SIM_DIR)
     drifts = toolchain_mod.check(pdk.version, ngspice, sys.version.split()[0], pins)
@@ -494,6 +518,10 @@ def run(
         return 0 if ok else 1
     if hashlib.sha256(pdk.model_lib.read_bytes()).hexdigest() != lib_digest:
         print("error: the model library changed during the run; record not written", file=sys.stderr)
+        return 1
+    if installed_version(pdk) != pdk.version:
+        print("error: the PDK SOURCES revision changed during the run; record not written",
+              file=sys.stderr)
         return 1
     extra = {
         **tb.evidence.extra,

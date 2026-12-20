@@ -352,6 +352,65 @@ class ComponentBench(unittest.TestCase):
             self.assertEqual([path.read_text() for path in paths], ["1", "2", "3", "4"])
             self.assertEqual(len(list((root / slug / "records").glob("*.md"))), 2)
 
+    def test_pdk_revision_is_pinned_and_a_switch_blocks_the_record(self):
+        slug = "output_stage_forced"
+        passing = {"i_peak_source_a": 0.6, "i_peak_sink_a": 0.6, "r_on_pullup_ohm": 4.5,
+                   "r_on_pulldown_ohm": 4.4, "soa_violations": 0.0, "soa_rail_violations": 0.0}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shutil.copytree(SIM_DIR / slug / "testbench", root / slug / "testbench")
+            real_a, real_b = root / "pdk_a", root / "pdk_b"
+            for real, rev in ((real_a, "open_pdks aaa"), (real_b, "open_pdks bbb")):
+                real.mkdir()
+                (real / "model.lib").write_text("same bytes")  # identical library bytes
+                (real / "SOURCES").write_text(rev + "\n")
+            link = root / "sky130A"
+            link.symlink_to(real_a)
+            pdk = Pdk("fixture", link, "fixture", "test", "model.lib")
+            seen = []
+
+            def simulate(deck_tb, pdk_used, point, workdir, **kwargs):
+                seen.append(pdk_used)
+                (workdir / "traces/0.dat").write_text("x")
+                # the install changes after preflight, library bytes unchanged
+                link.unlink()
+                link.symlink_to(real_b)
+                return runner_mod.PointResult(point, status="ok")
+
+            def run_once():
+                with (
+                    patch.object(ost, "SIM_DIR", root), patch.object(ost, "find_pdk", return_value=pdk),
+                    patch.object(ost, "ngspice_version", return_value="ngspice-47"),
+                    patch.object(ost, "run_point", side_effect=simulate),
+                    patch.object(ost, "evaluate", return_value=passing),
+                    redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as errors,
+                ):
+                    return ost.run(slug, subset_reason="fixture"), errors.getvalue()
+
+            # a retargeted link: the run, digest and record stay on the preflight install
+            code, _ = run_once()
+            self.assertEqual(code, 0)
+            self.assertEqual(seen[0].path, real_a)
+            self.assertEqual(seen[0].version, "open_pdks aaa")
+            record = next((root / slug / "records").glob("*.md")).read_text()
+            self.assertIn("open_pdks aaa", record)
+            self.assertNotIn("open_pdks bbb", record)
+            # SOURCES edited in place during the run: no passing record is published
+            link.unlink()
+            link.symlink_to(real_a)
+            before = len(list((root / slug / "records").glob("*.md")))
+
+            def edit_in_place(deck_tb, pdk_used, point, workdir, **kwargs):
+                (workdir / "traces/0.dat").write_text("x")
+                (real_a / "SOURCES").write_text("open_pdks ccc\n")
+                return runner_mod.PointResult(point, status="ok")
+
+            simulate = edit_in_place
+            code, errors = run_once()
+            self.assertEqual(code, 1)
+            self.assertIn("SOURCES revision changed", errors)
+            self.assertEqual(len(list((root / slug / "records").glob("*.md"))), before)
+
     def test_multipoint_requests_stop_before_preflight_or_reservation(self):
         for axes in ({"corners": "mos"}, {"temps": "-40,27"}, {"supplies": "5,5.5"}):
             with self.subTest(axes=axes), patch.object(ost, "find_pdk") as pdk, \
