@@ -128,9 +128,10 @@ check.
 
 ### The HH point: a recorded miss against SOA.1
 
-`output_stage/records/20261220-071102-a46ead1.md` runs the same bench at
-`VDDH` = 5.50 V, tt, 27 C. Timing, dead time (3.27 ns), `Q_ST` and hold-low
-pass. **SOA.1 fails**: 111 device-terminal readings exceed 5.5 V, the worst
+The [HH record](../sim/output_stage/records/20261220-073348-3f6df4b.md)
+covers the same bench at `VDDH` = 5.50 V, tt, 27 C. Timing, dead time
+(3.27 ns), charge and hold-low pass. **SOA.1 fails** with 111 device-terminal
+readings above 5.5 V. The worst reaches
 5.651 V (`|V_GD|` of `MNX`/`MPX`, whose drain `GNB` overshoots to 5.651 V
 when `GP` rises), the rest 5.50 to 5.57 V. SOA.3 passes: every node stays
 within `VDDH` + 0.151 V and -0.069 V.
