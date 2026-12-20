@@ -1,0 +1,11 @@
+{
+  "_comment": [
+    "Toolchain pin for sim/harness/toolchain.py (issue #4). pdk_version is the",
+    "first line of the PDK's SOURCES file, exactly as pdk.Pdk.version reports",
+    "it: the open_pdks commit spec/target-spec.md section 2 pins.",
+    "ngspice_min_major is the spec's 'ngspice 47 or later'."
+  ],
+  "pdk_version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "ngspice_min_major": 47,
+  "python_min": "3.10"
+}

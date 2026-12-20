@@ -1,0 +1,77 @@
+{
+  "name": "level_shifter_failsafe",
+  "netlist": "ls_failsafe.spice",
+  "description": "Fail-safe 1.8 V to 5 V level shifter with VDDL absent: VDDH steps to the point's level in 1 ns, ramps in 1 us and ramps in 5.5 ms; peak OUT in each, IN current at 1.98 V, terminal SOA and floating-node evidence.",
+  "claim": "With VDDL = 0, OUT stays below 0.2 V (peak) through a 1 ns VDDH step to the point's level, a 1 us ramp and a 5.5 ms ramp to 5.5 V; IN draws at most 10 uA at 1.98 V; no DUT terminal exceeds its limit and no node is left floating (spec FS.1, FS.2, SOA.1 to SOA.3).",
+  "netlist_provenance": "schematic",
+  "nominal_supply_v": 5.0,
+  "supply_tolerance": 0.1,
+  "temperatures_c": [
+    -40,
+    27,
+    125
+  ],
+  "corners": [
+    "mos"
+  ],
+  "analyses": [
+    "set wr_singlescale",
+    "set wr_vecnames",
+    "tran 0.05n 20u 0 0.5n",
+    "tran 1u 6m 0 0.5u"
+  ],
+  "params": {
+    "ls_vddl_ratio": "0"
+  },
+  "measure": {
+    "in_current_a": "maximum(abs(@vinl[i]))",
+    "i_vddh_absent_a": "abs(mean(@vddhl[i]))",
+    "out_peak_step_v": "0",
+    "out_peak_ramp_1us_v": "0",
+    "out_peak_ramp_slow_v": "0",
+    "soa_violations": "0",
+    "soa_rail_violations": "0",
+    "floating_nodes": "0"
+  },
+  "checks": {
+    "out_peak_step_v": {
+      "max": 0.2,
+      "description": "FS.1: peak OUT through the 1 ns VDDH step to the point's level, IN toggling"
+    },
+    "out_peak_ramp_1us_v": {
+      "max": 0.2,
+      "description": "FS.1: peak OUT through the 1 us VDDH ramp to 5.5 V, IN = 1.98 V"
+    },
+    "out_peak_ramp_slow_v": {
+      "max": 0.2,
+      "description": "FS.1: peak OUT through the 5.5 ms VDDH ramp to 5.5 V, IN = 1.98 V"
+    },
+    "in_current_a": {
+      "max": 1e-05,
+      "description": "FS.2: IN current at IN = 1.98 V, VDDL absent"
+    },
+    "soa_violations": {
+      "max": 0,
+      "description": "gate_driver.soa_check violations over both transients and all three instances, spec SOA.1 and SOA.2 (SOA.2 rail-tracking exception applied)"
+    },
+    "soa_rail_violations": {
+      "max": 0,
+      "description": "VDDH-domain node above its instantaneous VDDH + 0.20 V or below -0.20 V, spec SOA.3"
+    },
+    "floating_nodes": {
+      "max": 0,
+      "description": "ngspice log names a singular, floating or DC-path-less node"
+    }
+  },
+  "evidence": {
+    "record_kind": "corner-matrix",
+    "extra": {
+      "DUT": "design/level_shifter.spice, subckt level_shifter (sha256 in dut_sha256)",
+      "Stimulus": "VDDL = 0; VDDH 1 ns step to vdd_val with IN 0 <-> 1.8 V; 1 us and 5.5 ms ramps to 5.5 V with IN = 1.98 V; 100 fF on each output",
+      "SOA limits": "sky130_fd_pr__*_g5v0d10v5: VGS, VGD, VBS 5.5 V, VDS 11.0 V (SOA.1); sky130_fd_pr__*_01v8: 1.95 V, with a terminal at or below VDDL counted as the SOA.2 rail-tracking exception"
+    },
+    "notes": [
+      "out_peak_* and soa_* are computed by sim/harness/level_shifter.py from the wrdata traces the retained deck exports after each analysis; in_current_a is read from the last analysis."
+    ]
+  }
+}

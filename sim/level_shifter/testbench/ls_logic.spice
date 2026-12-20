@@ -1,0 +1,14 @@
+* level shifter component bench: logic states, IN -> OUT delay, terminal SOA.
+* Harness fragment: models, corner sections, .temp and the control block are
+* supplied by sim/harness; the DUT subckt (design/level_shifter.spice) is
+* inlined by sim/harness/level_shifter.py ahead of this include.
+* VDDL rides with VDDH (grid P45): VDDL = ls_vddl_ratio * VDDH, 0.36 nominal.
+.param vddl_lvl = {vdd_val*ls_vddl_ratio}
+VDDH VDDH GND DC {vdd_val}
+VDDL VDDL GND DC {vddl_lvl}
+* IN: 0 -> VDDL -> 0 -> VDDL, 1 ns edges (spec TIM.1 edge and duty shape)
+VIN IN GND PWL(0 0 20n 0 21n {vddl_lvl} 40n {vddl_lvl} 41n 0 60n 0 61n {vddl_lvl} 300n {vddl_lvl})
+* reference load stated in the #6 interface record: 100 fF on each output
+CLOADO OUT GND 100f
+CLOADB OUTB GND 100f
+XDUT IN VDDH VDDL GND OUT OUTB level_shifter

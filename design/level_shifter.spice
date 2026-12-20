@@ -1,0 +1,26 @@
+** sky130-gate-driver fail-safe 1.8 V -> 5 V level shifter (issue #4)
+* Hand-written ngspice subckt; design/level_shifter.sch is its xschem view.
+* Sizing rationale: design/level_shifter.md.  Device W/L are plain micron
+* numbers and junction areas follow the sky130 convention
+* ad = as = 0.29*W, pd = ps = 2*W + 0.58, nrd = nrs = 0.29/W.
+.subckt level_shifter IN VDDH VDDL GND OUT OUTB
+* cross-coupled VDDH-domain latch: OUT is the true (non-inverting) node,
+* OUTB its complement
+XP1 OUTB OUT VDDH VDDH sky130_fd_pr__pfet_g5v0d10v5 W=3 L=0.5 nf=1 ad=0.87 as=0.87 pd=6.58 ps=6.58 nrd=0.0967 nrs=0.0967 sa=0 sb=0 sd=0
+XP2 OUT OUTB VDDH VDDH sky130_fd_pr__pfet_g5v0d10v5 W=3 L=0.5 nf=1 ad=0.87 as=0.87 pd=6.58 ps=6.58 nrd=0.0967 nrs=0.0967 sa=0 sb=0 sd=0
+* latch pull-downs, gated by the two VDDL-domain inverter outputs so that
+* no VDDH-domain gate can be high while VDDL is absent
+XN1 OUTB INBB GND GND sky130_fd_pr__nfet_g5v0d10v5 W=150 L=0.5 nf=1 ad=43.5 as=43.5 pd=300.58 ps=300.58 nrd=0.00193 nrs=0.00193 sa=0 sb=0 sd=0
+XN2 OUT INB GND GND sky130_fd_pr__nfet_g5v0d10v5 W=150 L=0.5 nf=1 ad=43.5 as=43.5 pd=300.58 ps=300.58 nrd=0.00193 nrs=0.00193 sa=0 sb=0 sd=0
+* VDDL-domain input inverters: INB = not IN, INBB = buffered IN
+XMP1 INB IN VDDL VDDL sky130_fd_pr__pfet_01v8 W=2 L=0.15 nf=1 ad=0.58 as=0.58 pd=4.58 ps=4.58 nrd=0.145 nrs=0.145 sa=0 sb=0 sd=0
+XMN1 INB IN GND GND sky130_fd_pr__nfet_01v8 W=1 L=0.15 nf=1 ad=0.29 as=0.29 pd=2.58 ps=2.58 nrd=0.29 nrs=0.29 sa=0 sb=0 sd=0
+XMP2 INBB INB VDDL VDDL sky130_fd_pr__pfet_01v8 W=2 L=0.15 nf=1 ad=0.58 as=0.58 pd=4.58 ps=4.58 nrd=0.145 nrs=0.145 sa=0 sb=0 sd=0
+XMN2 INBB INB GND GND sky130_fd_pr__nfet_01v8 W=1 L=0.15 nf=1 ad=0.29 as=0.29 pd=2.58 ps=2.58 nrd=0.29 nrs=0.29 sa=0 sb=0 sd=0
+* weak pull-downs: IN (floating input, spec IN.3 / FS.2), INB and INBB
+* (defined low with VDDL absent), OUT (defined low with VDDL absent)
+XRIN IN GND GND sky130_fd_pr__res_xhigh_po W=0.35 L=147
+XRINB INB GND GND sky130_fd_pr__res_xhigh_po W=0.35 L=147
+XRINBB INBB GND GND sky130_fd_pr__res_xhigh_po W=0.35 L=147
+XRPO OUT GND GND sky130_fd_pr__res_xhigh_po W=0.35 L=147
+.ends

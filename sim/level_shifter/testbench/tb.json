@@ -1,0 +1,82 @@
+{
+  "name": "level_shifter",
+  "netlist": "ls_logic.spice",
+  "description": "Fail-safe 1.8 V to 5 V level shifter: both logic states, IN to OUT delay into 100 fF per output, and terminal SOA on every DUT device, over grid P45.",
+  "claim": "OUT is high (>= 0.9 VDDH) for IN high and low (< 0.2 V) for IN low at every P45 point; no DUT terminal exceeds its spec section 3.4 limit; IN to OUT delay is recorded for the #6 interface.",
+  "netlist_provenance": "schematic",
+  "nominal_supply_v": 5.0,
+  "supply_tolerance": 0.1,
+  "temperatures_c": [
+    -40,
+    27,
+    125
+  ],
+  "corners": [
+    "mos"
+  ],
+  "analyses": [
+    "set wr_singlescale",
+    "set wr_vecnames",
+    "tran 0.05n 300n 0 0.05n"
+  ],
+  "params": {
+    "ls_vddl_ratio": "0.36"
+  },
+  "measure": {
+    "out_high_v": "maximum(v(out))",
+    "out_low_v": "minimum(v(out))",
+    "outb_high_v": "maximum(v(outb))",
+    "outb_low_v": "minimum(v(outb))",
+    "i_vddh_static_a": "abs(mean(@vddh[i]))",
+    "i_vddl_static_a": "abs(mean(@vddl[i]))",
+    "t_pd_lh_s": "0",
+    "t_pd_hl_s": "0",
+    "t_r_s": "0",
+    "t_f_s": "0",
+    "soa_violations": "0",
+    "soa_rail_violations": "0",
+    "floating_nodes": "0"
+  },
+  "checks": {
+    "out_high_v": {
+      "min": 4.05,
+      "description": "OUT high level >= 0.9 * lowest VDDH (4.50 V)"
+    },
+    "out_low_v": {
+      "max": 0.2,
+      "description": "OUT low level < 0.2 V"
+    },
+    "outb_high_v": {
+      "min": 4.05,
+      "description": "OUTB high level >= 0.9 * lowest VDDH"
+    },
+    "outb_low_v": {
+      "max": 0.2,
+      "description": "OUTB low level < 0.2 V"
+    },
+    "soa_violations": {
+      "max": 0,
+      "description": "gate_driver.soa_check violations over the whole transient, spec SOA.1 and SOA.2 (SOA.2's 30 mV rail-tracking exception applied, reported separately)"
+    },
+    "soa_rail_violations": {
+      "max": 0,
+      "description": "VDDH-domain node above VDDH + 0.20 V or below -0.20 V, spec SOA.3"
+    },
+    "floating_nodes": {
+      "max": 0,
+      "description": "ngspice log names a singular, floating or DC-path-less node"
+    }
+  },
+  "evidence": {
+    "record_kind": "corner-matrix",
+    "extra": {
+      "DUT": "design/level_shifter.spice, subckt level_shifter (sha256 in dut_sha256)",
+      "Load": "100 fF ideal to GND on OUT and on OUTB",
+      "SOA limits": "sky130_fd_pr__*_g5v0d10v5: VGS, VGD, VBS 5.5 V, VDS 11.0 V (SOA.1); sky130_fd_pr__*_01v8: 1.95 V, with a terminal at or below the point's VDDL rail counted as the SOA.2 rail-tracking exception, never above VDDL"
+    },
+    "notes": [
+      "Derived per-point measurements (t_pd_lh_s, t_pd_hl_s, t_r_s, t_f_s, soa_* and floating_nodes) are computed by sim/harness/level_shifter.py from the wrdata traces the retained deck exports after its analysis.",
+      "Delay is measured at 50 % of VDDL to 50 % of VDDH by gate_driver.timing; it is characterization for the #6 interface, not a spec row of this block."
+    ]
+  }
+}
