@@ -1,0 +1,3 @@
+Run `sim/level_shifter/run.sh level_shifter_failsafe --nominal` from the repository root. The [component bench guide](../level_shifter/README.md) gives the NC-1 stimuli, the known-bad control and the batch commands.
+
+At N0 the [production DUT passed](records/20261220-034943-3616bec.md) and the [opened pull-down failed FS.1](records/20261220-034942-3616bec.md). The earlier [DUT run](records/20261220-034552-c32e846.md) and [control run](records/20261220-034613-c32e846.md) reached the 300 s simulator timeout while using the fine startup timestep for the full 12 µs train. The completed runs used the revised sizing, separate startup and pulse-train analyses, and one simulator thread.

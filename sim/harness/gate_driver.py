@@ -148,11 +148,11 @@ def _numbers(values: object, name: str) -> list[float]:
 
 
 def _validated(
-    t: Sequence[float], traces: Mapping[str, Sequence[float]]
+    t: Sequence[float], traces: Mapping[str, Sequence[float]], *, operating_point: bool = False
 ) -> tuple[list[float], dict[str, list[float]]]:
     """Every trace as plain floats, checked against the input contract."""
     times = _numbers(t, "time")
-    if len(times) < 2:
+    if not times or (len(times) < 2 and not operating_point):
         raise TraceError(f"time trace has {len(times)} sample(s); a crossing needs at least two")
     for index in range(1, len(times)):
         if not times[index] > times[index - 1]:
@@ -597,10 +597,12 @@ def terminal_stresses(
     t: Sequence[float],
     traces: Mapping[str, Sequence[float]],
     devices: Sequence[Device],
+    *, operating_point: bool = False,
 ) -> list[TerminalStress]:
     """Peak ``|V_GS|``, ``|V_GD|``, ``|V_DS|`` (and ``|V_BS|``) of every device.
 
-    Each is the maximum absolute difference over the whole trace.
+    Each is the maximum absolute difference over the whole trace. Set
+    operating_point for a single solved DC bias sample.
     """
     if not devices:
         raise TraceError("SOA check needs at least one device; an empty list checks nothing")
@@ -611,7 +613,7 @@ def terminal_stresses(
         )
     needed = {node for device in devices for _, a, b in device.terminal_pairs() for node in (a, b)}
     try:
-        times, values = _validated(t, {node: traces[node] for node in sorted(needed)})
+        times, values = _validated(t, {node: traces[node] for node in sorted(needed)}, operating_point=operating_point)
     except KeyError as exc:
         raise TraceError(
             f"no trace for node {exc.args[0]!r}: every terminal of every device needs one"
@@ -632,6 +634,7 @@ def soa_check(
     traces: Mapping[str, Sequence[float]],
     devices: Sequence[Device],
     limits: Mapping[str, Mapping[str, float]],
+    *, operating_point: bool = False,
 ) -> list[SoaViolation]:
     """Failures (empty list == pass) of every device terminal against its limit.
 
@@ -642,7 +645,7 @@ def soa_check(
     ``g5v0d10v5`` FET is valid to 5.5 V on ``VGS`` / ``VGD`` and 11 V on
     ``VDS``), so nothing is inferred from a device's name or its supply.
     """
-    stresses = terminal_stresses(t, traces, devices)
+    stresses = terminal_stresses(t, traces, devices, operating_point=operating_point)
     violations: list[SoaViolation] = []
     for stress in stresses:
         try:

@@ -1,0 +1,114 @@
+"""Component-specific regressions. All waves and model files are synthetic."""
+
+import contextlib
+import hashlib
+import io
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from harness import level_shifter as ls
+from harness.corners import CORNERS, PvtPoint
+from harness.pdk import Pdk
+from harness.runner import PointResult
+
+
+class ComponentTests(unittest.TestCase):
+    def test_settled_windows_reject_a_short_high_at_the_high_supply(self):
+        t = [us * 1e-6 for us in (0, 1, 1.001, 1.1, 1.2, 3, 5.99, 6, 6.001, 6.1, 8, 10)]
+        v = {
+            "in": [0, 0, 1.62, 1.62, 1.62, 1.62, 1.62, 1.62, 0, 0, 0, 0],
+            "out": [0, 0, 0.1, 5.49, 4.5, 4.5, 4.5, 4.5, 4.4, 0, 0, 0],
+            "outb": [5.4, 5.4, 5.3, 0, 0, 0.3, 0.3, 0.3, 0.4, 5.4, 5.4, 5.4],
+        }
+        for node in ("i(vh)", "i(vl)", "i(vi)", "out_f"):
+            v[node] = [0] * len(t)
+        result = ls.powered(t, v, 1.62, 5.5)
+        self.assertAlmostEqual(result["out_high_fraction"], 4.5 / 5.5)
+        self.assertAlmostEqual(result["outb_low_v"], 0.3)
+        self.assertEqual(result["out_low_v"], 0)
+        self.assertAlmostEqual(result["outb_high_fraction"], 5.4 / 5.5)
+
+    def test_independent_input_is_never_a_rail_tracking_exception(self):
+        mos = ls.gd.Device("m", "in", "vddl", "0", "0")
+        pins = {"vddl": "vddl", "vddh": "vddh"}
+        groups = [(pins, [(mos, "01v8")])]
+        v = {"0": [0, 0], "in": [0, 1.97], "vddl": [1.98, 1.98], "vddh": [5, 5]}
+        # GD peaks at 1.98 on the independent input, GS at 1.97.
+        # Only DS is wired directly across VDDL and ground.
+        self.assertEqual(ls.stress([0, 1], v, groups), (2, 1, 0))
+        v["vddl"] = [2, 2]
+        self.assertEqual(ls.stress([0, 1], v, groups), (3, 0, 0))
+
+    def test_cross_supplies_and_captured_bias_ports(self):
+        for vh, vl in ((4.5, 1.98), (5.5, 1.62)):
+            point = PvtPoint(CORNERS["tt"], 27, vh)
+            self.assertEqual(ls.supply_pair(point, True), vl)
+            self.assertNotEqual(ls.supply_pair(point, False), vl)
+        tb = ls.load(ls.SIM_DIR / ls.FAILSAFE)
+        groups = ls.instances(tb, ls.DUT_PATH.read_text())
+        self.assertEqual([pins["in"] for pins, _ in groups], ["in", "in_f", "in_dc"])
+        self.assertTrue(all(pins["vddl"] == "0" for pins, _ in groups))
+        self.assertTrue(all(len(group) == 4 for _, group in groups))
+
+    def test_op_and_transient_trace_shapes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            trace = Path(tmp, "test.dat")
+            trace.write_text("v(vddh) v(vddh) i(vh)\n5 5 -1e-6\n")
+            self.assertEqual(ls.read_trace(trace, True)[1]["i(vh)"], [-1e-6])
+            with self.assertRaises(ValueError):
+                ls.read_trace(trace, False)
+            trace.write_text("time v(out) i(vh)\n0 0 1e-6\n1e-9 0\n")
+            with self.assertRaisesRegex(ValueError, "incomplete"):
+                ls.read_trace(trace, False)
+            # Unequally spaced samples require a time-weighted current.
+            self.assertEqual(ls.mean_current([0, 2, 8], [-4, 0, 0]), 0.5)
+
+    def test_disposable_and_written_runs_grade_the_same_failed_limit(self):
+        def simulated(tb, pdk, point, work, *, num_threads, log_dir, extra_subckts):
+            work.mkdir()
+            log = (log_dir or work) / "nominal.log"
+            log.write_text("successful simulation")
+            return PointResult(point, "ok", log_path=log)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bench = root / ls.LOGIC
+            shutil.copytree(ls.SIM_DIR / ls.LOGIC / "testbench", bench / "testbench")
+            pdk = Pdk("sky130", root, "sky130A", "fixture", "library.spice")
+            pdk.model_lib.write_text("dummy library")
+            measurements = dict.fromkeys(ls.load(bench).measure, 0.0)
+            measurements.update(out_high_fraction=1, outb_high_fraction=1, soa_rail_violations=42)
+            common = io.StringIO()
+            with (
+                patch.object(ls, "SIM_DIR", root),
+                patch.object(ls, "find_pdk", return_value=pdk),
+                patch.object(ls, "ngspice_version", return_value="ngspice-47"),
+                patch.object(ls, "run_point", side_effect=simulated),
+                patch.object(ls, "evaluate", return_value=measurements),
+                contextlib.redirect_stdout(io.StringIO()),
+                contextlib.redirect_stderr(common),
+            ):
+                self.assertEqual(ls.run(ls.LOGIC, write=False, nominal=True), 1)
+                self.assertFalse((bench / "records").exists())
+                self.assertEqual(ls.run(ls.LOGIC, write=True, nominal=True), 1)
+            self.assertEqual(common.getvalue().count("soa_rail_violations max=0 (got 42)"), 2)
+            (record,) = (bench / "records").glob("*.md")
+            md = record.read_text()
+            for field in (
+                "**Status**: fail",
+                "library.spice",
+                "**Sections**: tt",
+                "**Seed**:",
+                hashlib.sha256(pdk.model_lib.read_bytes()).hexdigest(),
+                hashlib.sha256(ls.DUT_PATH.read_bytes()).hexdigest(),
+            ):
+                self.assertIn(field, md)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,18 @@
+.subckt level_shifter IN VDDH VDDL GND OUT OUTB
+*.PININFO IN:I VDDH:B VDDL:B GND:B OUT:O OUTB:O
+XCstart VDDH OUTB sky130_fd_pr__cap_mim_m3_1 W=12 L=12 MF=1 m=1
+XRup OUTB VDDH GND sky130_fd_pr__res_xhigh_po W=0.35 L=13 mult=1 m=1
+XNen OUTB VDDL MID GND sky130_fd_pr__nfet_g5v0d10v5 L=0.5 W=18 nf=1 ad=5.22 as=5.22 pd=36.58 ps=36.58 nrd=0.01611111111
++ nrs=0.01611111111 sa=0 sb=0 sd=0 mult=1 m=1
+XNin MID IN GND GND sky130_fd_pr__nfet_g5v0d10v5 L=0.5 W=18 nf=1 ad=5.22 as=5.22 pd=36.58 ps=36.58 nrd=0.01611111111
++ nrs=0.01611111111 sa=0 sb=0 sd=0 mult=1 m=1
+XPo OUT OUTB VDDH VDDH sky130_fd_pr__pfet_g5v0d10v5 L=0.5 W=2 nf=1 ad=0.58 as=0.58 pd=4.58 ps=4.58 nrd=0.145 nrs=0.145 sa=0 sb=0
++ sd=0 mult=1 m=1
+XNo OUT OUTB GND GND sky130_fd_pr__nfet_g5v0d10v5 L=0.5 W=3 nf=1 ad=0.87 as=0.87 pd=6.58 ps=6.58 nrd=0.09666666667
++ nrs=0.09666666667 sa=0 sb=0 sd=0 mult=1 m=1
+XRin GND IN GND sky130_fd_pr__res_xhigh_po W=0.35 L=147 mult=1 m=1
+XRmid GND MID GND sky130_fd_pr__res_xhigh_po W=0.35 L=300 mult=1 m=1
+XRdiv GND OUTB GND sky130_fd_pr__res_xhigh_po W=0.35 L=450 mult=1 m=1
+XRout GND OUT GND sky130_fd_pr__res_xhigh_po W=0.35 L=147 mult=1 m=1
+XCmid MID GND sky130_fd_pr__cap_mim_m3_1 W=8 L=8 MF=1 m=1
+.ends

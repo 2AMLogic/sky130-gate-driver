@@ -1,0 +1,90 @@
+{
+  "name": "level_shifter_failsafe",
+  "netlist": "ls_failsafe.spice",
+  "description": "Absent VDDL with open, toggling, and 1.98 V DC inputs on separate loaded instances.",
+  "claim": "OUT stays below 0.20 V with VDDL absent during each NC-1 power-up. FS.2 input current is at most 10 µA at 1.98 V.",
+  "netlist_provenance": "schematic",
+  "nominal_supply_v": 5.0,
+  "supply_tolerance": 0.1,
+  "temperatures_c": [
+    -40,
+    27,
+    125
+  ],
+  "corners": [
+    "mos"
+  ],
+  "analyses": [
+    "set wr_singlescale",
+    "set wr_vecnames",
+    "set numdgt=15",
+    "tran 0.05n 15n 0 0.05n",
+    "tran 5n 12u 0 10n",
+    "op",
+    "alterparam ls_target=5.5",
+    "alterparam ls_rise=1u",
+    "reset",
+    "tran 5n 12u 0 10n",
+    "op",
+    "alterparam ls_rise=1m",
+    "reset",
+    "tran 0.2u 1.01m 0 1u",
+    "op",
+    "alterparam ls_rise=10m",
+    "reset",
+    "tran 1u 10.01m 0 2u",
+    "op"
+  ],
+  "params": {
+    "ls_target": "vdd_val",
+    "ls_rise": "1n"
+  },
+  "measure": {
+    "out_peak_step_v": "0",
+    "out_peak_1us_v": "0",
+    "out_peak_1ms_v": "0",
+    "out_peak_10ms_v": "0",
+    "in_current_a": "0",
+    "i_vddh_absent_a": "0",
+    "soa_violations": "0",
+    "soa_rail_violations": "0",
+    "floating_nodes": "0",
+    "soa_rail_tracking_exceptions": "0"
+  },
+  "checks": {
+    "out_peak_step_v": {
+      "max": 0.19999999999999998
+    },
+    "out_peak_1us_v": {
+      "max": 0.19999999999999998
+    },
+    "out_peak_1ms_v": {
+      "max": 0.19999999999999998
+    },
+    "out_peak_10ms_v": {
+      "max": 0.19999999999999998
+    },
+    "in_current_a": {
+      "max": 1e-05
+    },
+    "soa_violations": {
+      "max": 0
+    },
+    "soa_rail_violations": {
+      "max": 0
+    },
+    "floating_nodes": {
+      "max": 0
+    }
+  },
+  "evidence": {
+    "record_kind": "corner-matrix",
+    "extra": {
+      "Load": "100 fF to ground per output on every DUT instance",
+      "SOA limits": "Each g5v0d10v5 MOS: |VGS|, |VGD| and |VBS| ≤ 5.5 V, |VDS| ≤ 11 V. High-domain nodes within −0.20 V to VDDH + 0.20 V. All four MOS use thick oxide. No SOA.2 exceptions apply."
+    },
+    "notes": [
+      "Run with python3 -m sim.harness.level_shifter. Derived measurements replace the scalar placeholders after each trace is read."
+    ]
+  }
+}
