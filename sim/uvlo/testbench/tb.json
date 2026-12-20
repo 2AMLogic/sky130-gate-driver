@@ -2,7 +2,7 @@
   "name": "uvlo",
   "netlist": "uvlo_tb.spice",
   "description": "VDDH UVLO supervisor: VDDH 0 -> 5.5 V -> 0 at 1 V/ms with IN high, driving the #6 output stage. V_UVLO,R, V_UVLO,F and hysteresis on OUT; hold-low below the release level; OUT at the 4.50 V low line; I_VDDH; pnp model validity; terminal SOA on both blocks.",
-  "claim": "Over grid P45 the UVLO supervisor holds OUT below 0.2 V until VDDH passes its release level and releases at 3.6 to 4.3 V with 150 to 350 mV hysteresis: V_UVLO,R strictly below the 4.50 V low line at every point, cold corners included, so the driver never locks out at a legal supply; OUT reaches 0.9 VDDH at 4.50 V; I_VDDH stays within 80 uA; every terminal of both blocks stays inside SOA.1 and SOA.3 and every reference pnp inside its model validity.",
+  "claim": "Over grid P45 the UVLO supervisor holds OUT below 0.2 V until VDDH passes its release level and releases at 3.6 to 4.3 V with 150 to 350 mV hysteresis: V_UVLO,R strictly below the 4.50 V low line at every point, cold corners included, so the driver never locks out at a legal supply; OUT reaches 0.9 VDDH at 4.50 V; I_VDDH stays within 80 uA; both blocks meet SOA.1, and the UVLO nodes meet SOA.3 at VDDH >= 2 V. Each reference pnp meets the voltage limit over the transient and the current-density limits at the operating supply.",
   "netlist_provenance": "schematic",
   "nominal_supply_v": 5.0,
   "supply_tolerance": 0.1,
@@ -41,6 +41,7 @@
     "i_vddh_at_point_a": "0",
     "vref_at_point_v": "0",
     "pnp_veb_peak_v": "0",
+    "pnp_j_min_a_um2": "0",
     "pnp_j_max_a_um2": "0",
     "soa_violations": "0",
     "soa_rail_violations": "0",
@@ -68,7 +69,7 @@
     },
     "out_peak_below_release_v": {
       "max": 0.2,
-      "description": "UVL.5 / UVL.8 / NC-2: peak OUT while VDDH sits below the release level (less a 25 mV guard), IN high, both halves of the ramp"
+      "description": "UVL.5 / UVL.8 / NC-2: peak OUT while VDDH sits below the release level (less a 1 mV guard), IN high, both halves of the ramp"
     },
     "hold_low_violations": {
       "max": 0,
@@ -90,8 +91,12 @@
       "max": 5.0,
       "description": "sky130_fd_pr__pnp_05v5 model validity (spec 3.2): |VBE| = |VCE| of every reference pnp <= 5.0 V over the whole ramp"
     },
+    "pnp_j_min_a_um2": {
+      "min": 1e-8,
+      "description": "sky130_fd_pr__pnp_05v5 model validity (spec 3.2): emitter current density >= 0.01 uA/um2 at the point's supply level"
+    },
     "pnp_j_max_a_um2": {
-      "max": 10.0,
+      "max": 1e-5,
       "description": "sky130_fd_pr__pnp_05v5 model validity (spec 3.2): emitter current density <= 10 uA/um2 at the point's supply level"
     },
     "soa_violations": {
@@ -109,7 +114,7 @@
       "DUT": "design/uvlo.spice, subckt uvlo: the klt netlist export of design/uvlo.sch (sha256 in 'uvlo.spice sha256')",
       "Load": "design/output_stage.spice, subckt output_stage (sha256 in 'output_stage.spice sha256'): the driver whose OUT the release level is read on, IN tied to VDDH, 1.0 nF on OUT (DRV.1)",
       "Thresholds": "V_UVLO,R and V_UVLO,F by gate_driver.uvlo_thresholds on OUT at 0.5 V on the rise-then-fall VDDH ramp (spec section 5)",
-      "Hold-low": "OUT and EN over every sample with VDDH below the release level less 25 mV, both halves (spec UVL.5, UVL.8, NC-2)",
+      "Hold-low": "OUT and EN over every sample with VDDH below the release level less 1 mV, both halves (spec UVL.5, UVL.8, NC-2)",
       "Low line": "OUT where the rising ramp first reaches 4.50 V, and gate_driver.operating_supply_gate on V_UVLO,R (spec UVL.4)",
       "Quiescent current": "I_VDDH where the rising ramp first reaches the point's supply level (spec IQ.1)",
       "SOA limits": "sky130_fd_pr__*_g5v0d10v5: VGS, VGD, VBS 5.5 V, VDS 11.0 V (SOA.1), both blocks; every UVLO node within VDDH +/- 0.20 V (SOA.3) while VDDH >= 2.0 V",

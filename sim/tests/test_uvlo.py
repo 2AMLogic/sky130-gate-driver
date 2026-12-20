@@ -98,7 +98,8 @@ class Evaluate(unittest.TestCase):
         self.assertEqual(result["low_line_violations"], 0.0)
         self.assertAlmostEqual(result["i_vddh_at_point_a"], 22e-6)
         self.assertAlmostEqual(result["pnp_veb_peak_v"], 0.78)
-        self.assertAlmostEqual(result["pnp_j_max_a_um2"], 3.15e-6 / 2 / uvlo.PNP_EMITTER_UM2)
+        self.assertAlmostEqual(result["pnp_j_min_a_um2"], 3.15e-6 / (48 * uvlo.PNP_EMITTER_UM2), delta=1e-15)
+        self.assertAlmostEqual(result["pnp_j_max_a_um2"], 3.15e-6 / (2 * uvlo.PNP_EMITTER_UM2), delta=1e-15)
         self.assertEqual(result["soa_violations"], 0.0)
         self.assertEqual(result["soa_rail_violations"], 0.0)
         self.assertEqual(result["soa_rail_tail_excursion_v"], 0.0)
@@ -113,7 +114,7 @@ class Evaluate(unittest.TestCase):
         self.assertEqual(result["i_vddh_at_point_a"], 22e-6)
 
     def test_glitch_below_release_is_a_violation_and_fails_the_manifest_bound(self):
-        t, traces = ramp(glitch=(2000, 0.3))
+        t, traces = ramp(glitch=(3945, 0.3))  # 5 mV below release
         result = uvlo.evaluate(t, traces, 5.0)
         self.assertAlmostEqual(result["v_uvlo_rising_v"], 3.95, delta=2e-3)
         self.assertAlmostEqual(result["out_peak_below_release_v"], 0.3)
@@ -125,6 +126,22 @@ class Evaluate(unittest.TestCase):
         failed = {f["measurement"] for f in analysis["failures"]}
         self.assertIn("out_peak_below_release_v", failed)
         self.assertIn("hold_low_violations", failed)
+
+    def test_pnp_density_limits_in_both_manifests(self):
+        point = PvtPoint(CORNERS["tt"], 27.0, 5.0)
+        t, traces = ramp()
+        nominal = uvlo.evaluate(t, traces, point.vdd)
+        for experiment in ("uvlo", "uvlo_deadstart"):
+            tb = testbench.load(SIM_DIR / experiment)
+            for name, limit, outside in (
+                ("pnp_j_min_a_um2", 1e-8, math.nextafter(1e-8, 0.0)),
+                ("pnp_j_max_a_um2", 1e-5, math.nextafter(1e-5, math.inf)),
+            ):
+                for density, expected in ((limit, []), (outside, [name])):
+                    with self.subTest(experiment=experiment, measurement=name, density=density):
+                        result = runner.PointResult(point=point, status="ok", measurements={**nominal, name: density})
+                        analysis = report.analyze_results(tb, [point], [result], allow_unswept_axes=True)
+                        self.assertEqual([failure["measurement"] for failure in analysis["failures"]], expected)
 
     def test_release_above_the_low_line_is_a_lockout(self):
         t, traces = ramp(out_rising=4.55)

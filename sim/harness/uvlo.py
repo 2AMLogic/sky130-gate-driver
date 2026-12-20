@@ -62,11 +62,9 @@ LIMITS_5V: dict[str, float] = os_mod.LIMITS_5V
 RAIL_MARGIN_V = os_mod.RAIL_MARGIN_V
 #: spec UVL.5 / UVL.8 / NC-2 hold-low bound on OUT, volts.
 HOLD_LOW_V = 0.2
-#: OUT is read only while VDDH sits this far below the release level: the
-#: release edge itself takes about 10 ns, which on the 1 V/ms ramp is 10 uV
-#: of VDDH, so the first sample past the crossing can legitimately show OUT
-#: rising while its VDDH sample reads a millivolt under the threshold.
-HOLD_LOW_GUARD_V = 0.025
+#: Allow 1 mV around the interpolated OUT crossing for the finite switching
+#: edge. This is one maximum 1 us step on the spec's 1 V/ms ramp.
+HOLD_LOW_GUARD_V = 0.001
 #: SOA.3 is checked while VDDH is at or above this level: the reference
 #: regulates from about 1.75 V, and below 2 V the ramp is collapsing the rail
 #: under capacitors that cannot discharge as fast (the tail is reported, not
@@ -207,12 +205,13 @@ MEASURES: tuple[str, ...] = (
     "v_uvlo_rising_v", "v_uvlo_falling_v", "v_hysteresis_v", "t_uvlo_rising_s", "t_uvlo_falling_s",
     "out_peak_below_release_v", "hold_low_violations", "en_peak_below_release_v",
     "out_at_low_line_v", "low_line_violations", "i_vddh_at_point_a", "vref_at_point_v",
-    "pnp_veb_peak_v", "pnp_j_max_a_um2", "soa_violations", "soa_rail_violations", "soa_rail_tail_excursion_v",
+    "pnp_veb_peak_v", "pnp_j_min_a_um2", "pnp_j_max_a_um2", "soa_violations", "soa_rail_violations", "soa_rail_tail_excursion_v",
     "load_soa_rail_violations", "load_soa_rail_worst_excursion_v",
 )
 
 BATCH_CAPACITY_WAIT_S = 600
-BATCH_UNIT_TIMEOUT_S = 900
+# Recorded P45 units take under 7 s. A minute per deck also fits the 1 h job ceiling.
+BATCH_UNIT_TIMEOUT_S = 60
 KLT = "klt"
 
 
@@ -322,7 +321,7 @@ def evaluate(t, traces: dict[str, list[float]], vdd_point: float) -> dict[str, f
     low_line = out[_first_index(rail, peak, LOW_LINE_V)]
     at = _first_index(rail, peak, vdd_point)
     current = traces["i_vddh"][at]
-    density = max(traces[current][at] / units for _, _, units, current in PNP) / PNP_EMITTER_UM2
+    densities = [traces[branch][at] / (units * PNP_EMITTER_UM2) for _, _, units, branch in PNP]
     veb = max(abs(sample) for _, node, _, _ in PNP for sample in traces[f"{UVLO}.{node.lower()}"])
     violations, off_rail, tail, load_off_rail, load_worst = soa_summary(t, traces)
     return {
@@ -338,7 +337,8 @@ def evaluate(t, traces: dict[str, list[float]], vdd_point: float) -> dict[str, f
         "i_vddh_at_point_a": current,
         "vref_at_point_v": traces[f"{UVLO}.vr"][at],
         "pnp_veb_peak_v": veb,
-        "pnp_j_max_a_um2": density,
+        "pnp_j_min_a_um2": min(densities),
+        "pnp_j_max_a_um2": max(densities),
         "soa_violations": float(violations),
         "soa_rail_violations": float(off_rail),
         "soa_rail_tail_excursion_v": tail,

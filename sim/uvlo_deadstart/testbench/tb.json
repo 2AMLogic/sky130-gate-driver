@@ -1,7 +1,7 @@
 {
   "name": "uvlo_deadstart",
   "netlist": "uvlo_deadstart_tb.spice",
-  "description": "VDDH UVLO supervisor dead start (spec UVL.8, NC-2 dead-start variant): VDDH steps to 3.5 V with the reference in its zero-current state (NB at the rail, pnp emitters at 0.6 V) and X at 0, holds 2 ms, then ramps 3.5 -> 5.5 V -> 0 at 1 V/ms (the uvlo bench's falling half). Same measurements, from initial conditions instead of an operating point.",
+  "description": "VDDH UVLO supervisor dead start (spec UVL.8, NC-2 dead-start variant): VDDH steps to 3.5 V with the reference in its zero-current state (NB at the rail, pnp emitters at 0.6 V) and X at 0, holds 2 ms, then rises to 5.5 V at 1 V/ms and falls to 0 V at 2.75 V/ms. The uvlo bench supplies the 1 V/ms falling-threshold measurement for spec section 5.",
   "claim": "From a wound-up, unstarted reference at VDDH = 3.5 V the UVLO supervisor starts without releasing: OUT stays below 0.2 V until VDDH passes the release level, then releases in the 3.6 to 4.3 V window with 150 to 350 mV hysteresis, with the low-line, quiescent-current, pnp and SOA limits of the uvlo bench.",
   "netlist_provenance": "schematic",
   "nominal_supply_v": 5.0,
@@ -41,6 +41,7 @@
     "i_vddh_at_point_a": "0",
     "vref_at_point_v": "0",
     "pnp_veb_peak_v": "0",
+    "pnp_j_min_a_um2": "0",
     "pnp_j_max_a_um2": "0",
     "soa_violations": "0",
     "soa_rail_violations": "0",
@@ -68,7 +69,7 @@
     },
     "out_peak_below_release_v": {
       "max": 0.2,
-      "description": "UVL.5 / UVL.8 / NC-2: peak OUT while VDDH sits below the release level (less a 25 mV guard), IN high, both halves of the ramp"
+      "description": "UVL.5 / UVL.8 / NC-2: peak OUT while VDDH sits below the release level (less a 1 mV guard), IN high, both halves of the ramp"
     },
     "hold_low_violations": {
       "max": 0,
@@ -90,8 +91,12 @@
       "max": 5.0,
       "description": "sky130_fd_pr__pnp_05v5 model validity (spec 3.2): |VBE| = |VCE| of every reference pnp <= 5.0 V over the whole ramp"
     },
+    "pnp_j_min_a_um2": {
+      "min": 1e-8,
+      "description": "sky130_fd_pr__pnp_05v5 model validity (spec 3.2): emitter current density >= 0.01 uA/um2 at the point's supply level"
+    },
     "pnp_j_max_a_um2": {
-      "max": 10.0,
+      "max": 1e-5,
       "description": "sky130_fd_pr__pnp_05v5 model validity (spec 3.2): emitter current density <= 10 uA/um2 at the point's supply level"
     },
     "soa_violations": {
@@ -109,12 +114,12 @@
       "DUT": "design/uvlo.spice, subckt uvlo: the klt netlist export of design/uvlo.sch (sha256 in 'uvlo.spice sha256')",
       "Load": "design/output_stage.spice, subckt output_stage (sha256 in 'output_stage.spice sha256'): the driver whose OUT the release level is read on, IN tied to VDDH, 1.0 nF on OUT (DRV.1)",
       "Thresholds": "V_UVLO,R and V_UVLO,F by gate_driver.uvlo_thresholds on OUT at 0.5 V on the rise-then-fall VDDH ramp (spec section 5)",
-      "Hold-low": "OUT and EN over every sample with VDDH below the release level less 25 mV, both halves (spec UVL.5, UVL.8, NC-2)",
+      "Hold-low": "OUT and EN over every sample with VDDH below the release level less 1 mV, both halves (spec UVL.5, UVL.8, NC-2)",
       "Low line": "OUT where the rising ramp first reaches 4.50 V, and gate_driver.operating_supply_gate on V_UVLO,R (spec UVL.4)",
       "Quiescent current": "I_VDDH where the rising ramp first reaches the point's supply level (spec IQ.1)",
       "SOA limits": "sky130_fd_pr__*_g5v0d10v5: VGS, VGD, VBS 5.5 V, VDS 11.0 V (SOA.1), both blocks; every UVLO node within VDDH +/- 0.20 V (SOA.3) while VDDH >= 2.0 V",
       "pnp limits": "sky130_fd_pr__pnp_05v5_W0p68L0p68: |VBE|, |VCE| <= 5.0 V and 0.01 to 10 uA/um2 (spec 3.2); Q1 and Q3 2 units, Q2 48 units, emitter 0.68 x 0.68 um",
-      "Initial conditions": "uic with .ic: every UVLO node at its value in the dead state at VDDH = 3.5 V -- NB, Q, XL and NEN at the rail (PMOS sources and reset clamp at rest, comparator output stage settled with X low), N1, NA, DD, CT, X and the floating pair sources TS, SA, SB at 0, the divider at 1.2811 / 1.1073 V, pnp emitters A, E2, E3 at 0.6 V and VR at 1.0 V; VDDH steps to 3.5 V at t = 0",
+      "Initial conditions": "The initial operating point at VDDH = 3.5 V uses .ic to hold NB, Q, XL and NEN at 3.5 V, DD, N1, NA, CT and X at 0 V, TM and TAP at 1.2811 and 1.1073 V, A, E2 and E3 at 0.6 V and VR at 1.0 V. The transient then releases those constraints.",
       "Load SOA.3": "load_soa_rail_violations and load_soa_rail_worst_excursion_v count the output stage's nodes outside VDDH +/- 0.20 V in the same window: its gate-stack midpoints (GPM, G1M) kick below ground at the EN edges, worst at the cold corners; that is the output stage's own SOA.3 assessment (#6, #7), recorded here because the bench drives it"
     },
     "notes": [
