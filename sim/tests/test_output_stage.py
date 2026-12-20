@@ -340,7 +340,35 @@ class ComponentBench(unittest.TestCase):
                 pdk.assert_not_called()
                 reserve.assert_not_called()
 
-    def test_data_and_enable_paths_and_both_charge_tails(self):
+    def test_forced_peaks_use_only_the_corresponding_input_edge(self):
+        slug = "output_stage_forced"
+        nodes = ost.node_names(slug)
+        with tempfile.TemporaryDirectory() as tmp:
+            trace_dir = Path(tmp)
+            with (trace_dir / "0.dat").open("w") as f:
+                print("time", *(f"v({node})" for node in nodes), "i_o0 i_oh i_ohm", file=f)
+                for ns in range(101):
+                    samples = dict.fromkeys(nodes, 0.0)
+                    samples.update(vddh=5.0, oh=5.0, ohm=2.5, en=5.0)
+                    samples["in"] = 5.0 * (10 < ns <= 60)
+                    # Each opposite-edge spike would mask a below-limit peak.
+                    source = {11: 0.28, 61: 0.9}.get(ns, 0.0)
+                    sink = {11: -0.8, 61: -0.21}.get(ns, 0.0)
+                    print(ns * 1e-9, *(samples[n] for n in nodes), source, sink,
+                          0.5 if 10 < ns <= 60 else -0.5, file=f)
+            measured = ost.evaluate(slug, trace_dir, 5.0)
+        self.assertEqual(measured["i_peak_source_a"], 0.28)
+        self.assertEqual(measured["i_peak_sink_a"], 0.21)
+        self.assertEqual(self.failed_checks(slug, measured), {"i_peak_source_a", "i_peak_sink_a"})
+
+    @staticmethod
+    def failed_checks(slug, measured):
+        point = corners_mod.PvtPoint(corners_mod.CORNERS["tt"], 27.0, 5.0)
+        result = runner_mod.PointResult(point=point, status="ok", measurements=measured)
+        analysis = report_mod.analyze_results(tb_mod.load(SIM_DIR / slug), [point], [result])
+        return {failure["measurement"] for failure in analysis["failures"]}
+
+    def timing_measurements(self, overlap_on_enable=False):
         # Each path switches once in each direction. The ideal 5 nC edges
         # carry 1 A for 5 ns. Plant one excess and one deficit on each path.
         slug = "output_stage"
@@ -357,12 +385,21 @@ class ComponentBench(unittest.TestCase):
                         "vddh": 5.0, "indrv": 5.0 * (20 <= ns < 70), "enenr": 5.0 * (20 <= ns < 70),
                         "outdrv": 5.0 * (24 <= ns < 75), "outenr": 5.1 if 28 <= ns < 83 else -0.1,
                         "xdrv.gn": 0.0 if 20 <= ns < 74 else 5.0, "xdrv.gp": 0.0 if 23 <= ns < 71 else 5.0,
+                        "xenr.gn": 0.0 if 24 <= ns < 81 else 5.0, "xenr.gp": 0.0 if 29 <= ns < 77 else 5.0,
                         "ip_xdrv": 1.10 * (24 <= ns < 29), "in_xdrv": 0.95 * (75 <= ns < 80),
                         "ip_xenr": 0.90 * (28 <= ns < 33), "in_xenr": 1.05 * (83 <= ns < 88),
                     })
+                    if overlap_on_enable:
+                        samples["xenr.gn"], samples["xenr.gp"] = samples["xenr.gp"], samples["xenr.gn"]
                     print(ns * 1e-9, *(samples[name] for name in nodes + currents), file=f)
-            measured = ost.evaluate(slug, trace_dir, 5.0)
+            return ost.evaluate(slug, trace_dir, 5.0)
 
+    def test_data_and_enable_paths_and_both_charge_tails(self):
+        slug = "output_stage"
+        tb = tb_mod.load(SIM_DIR / slug)
+        measured = self.timing_measurements()
+        self.assertAlmostEqual(measured["t_dt_min_s"] * 1e9, 3.0)
+        self.assertEqual(measured["gate_overlap_count"], 0.0)
         self.assertEqual(set(measured), set(tb.measure))
         self.assertAlmostEqual(measured["t_pd_s"] * 1e9, 5.0)
         self.assertAlmostEqual(measured["t_pd_mismatch_s"] * 1e9, 1.0)
@@ -374,10 +411,13 @@ class ComponentBench(unittest.TestCase):
                  "q_fall_frac_min": 0.95, "q_fall_frac_max": 1.05}
         for name, expected in tails.items():
             self.assertAlmostEqual(measured[name], expected)
-        point = corners_mod.PvtPoint(corners_mod.CORNERS["tt"], 27.0, 5.0)
-        result = runner_mod.PointResult(point=point, status="ok", measurements=measured)
-        failures = report_mod.analyze_results(tb, [point], [result])["failures"]
-        self.assertEqual({failure["measurement"] for failure in failures}, set(tails))
+        self.assertEqual(self.failed_checks(slug, measured), set(tails))
+
+    def test_enable_only_overlap_fails_dead_time_and_overlap_checks(self):
+        measured = self.timing_measurements(overlap_on_enable=True)
+        self.assertAlmostEqual(measured["t_dt_min_s"] * 1e9, -5.0)
+        self.assertEqual(measured["gate_overlap_count"], 2.0)
+        self.assertTrue({"t_dt_min_s", "gate_overlap_count"} <= self.failed_checks("output_stage", measured))
 
 
 if __name__ == "__main__":

@@ -115,10 +115,8 @@ INSTANCES: dict[str, dict[str, dict[str, str]]] = {
     "output_stage_nc3": {"xnc3": {"IN": "innc3", "EN": "ennc3", "OUT": "outnc3"}},
 }
 
-#: Per experiment: the instance whose output-gate drives DT.1 reads, and the
-#: ``(instance, input node, OUT node, pull-up current, pull-down current)`` of
-#: every instance whose edges are timed.
-GATED = {"output_stage": "xdrv", "output_stage_nc3": "xnc3"}
+#: (instance, stimulus, OUT, pull-up current, pull-down current) for every
+#: switching instance used to measure timing, dead time and charge.
 TIMED = {
     "output_stage": (
         ("xdrv", "indrv", "outdrv", "ip_xdrv", "in_xdrv"),
@@ -364,8 +362,12 @@ def evaluate(slug: str, traces_dir: Path, vddh: float) -> dict[str, float]:
         out["soa_violations"] += violations
         out["soa_rail_violations"] += off_rail
     if slug == "output_stage_forced":
-        out["i_peak_source_a"] = gd.peak_currents(t, traces["i_o0"]).source_a
-        out["i_peak_sink_a"] = gd.peak_currents(t, traces["i_oh"]).sink_a
+        # The forced bench starts its rising IN ramp at 10 ns and its falling
+        # ramp at 60 ns. Each peak includes settling after its own ramp.
+        rise_t, rise = gd.crop(t, {"i_o0": traces["i_o0"]}, 10e-9, 60e-9)
+        fall_t, fall = gd.crop(t, {"i_oh": traces["i_oh"]}, 60e-9, 100e-9)
+        out["i_peak_source_a"] = gd.peak_currents(rise_t, rise["i_o0"]).source_a
+        out["i_peak_sink_a"] = gd.peak_currents(fall_t, fall["i_oh"]).sink_a
         out["r_on_pullup_ohm"] = gd.pullup_resistance(
             vddh, _mean(t, traces["ohm"], 25e-9, 55e-9), _mean(t, traces["i_ohm"], 25e-9, 55e-9)
         )
@@ -374,14 +376,10 @@ def evaluate(slug: str, traces_dir: Path, vddh: float) -> dict[str, float]:
         )
         return out
 
-    gated = GATED[slug]
-    transitions = gate_dead_time(
-        t, traces[f"{gated}.gn"], traces[f"{gated}.gp"], vddh=vddh
-    )
-    out["t_dt_min_s"] = min(tr.t_dt for tr in transitions)
-    out["gate_overlap_count"] = float(sum(tr.overlaps for tr in transitions))
+    transitions = []
     charges = {"lh": [], "hl": []}
     for instance, in_node, out_node, i_up, i_down in TIMED[slug]:
+        transitions.extend(gate_dead_time(t, traces[f"{instance}.gn"], traces[f"{instance}.gp"], vddh=vddh))
         timing = gd.timing(t, traces[in_node], traces[out_node], vddl=vddh, vddh=vddh)
         summary = timing.summary()
         summary["t_pd_mismatch_s"] = abs(summary["t_pd_lh_s"] - summary["t_pd_hl_s"])
@@ -391,6 +389,8 @@ def evaluate(slug: str, traces_dir: Path, vddh: float) -> dict[str, float]:
         out.update({prefix + name: value for name, value in summary.items()})
         for tag, edges in (("lh", timing.lh), ("hl", timing.hl)):
             charges[tag].extend(edge_charge(t, edge, traces[i_up], traces[i_down]) for edge in edges)
+    out["t_dt_min_s"] = min(tr.t_dt for tr in transitions)
+    out["gate_overlap_count"] = float(sum(tr.overlaps for tr in transitions))
     for tag, direction in (("lh", "rise"), ("hl", "fall")):
         out[f"q_st_{tag}_c"] = max(q_st for q_st, _ in charges[tag])
         fractions = [q_pull / (LOAD_F * vddh) for _, q_pull in charges[tag]]

@@ -144,7 +144,7 @@
     "extra": {
       "DUT": "design/output_stage.spice, subckt output_stage: the klt netlist export of design/output_stage.sch (sha256 in 'DUT sha256')",
       "Stimulus": "IN (XDRV) and EN (XENR) 100 kHz, 50 % duty, 1 ns edges; XENT: EN at 0 V with IN toggling; every OUT loaded with an ideal 1.0 nF (DRV.1)",
-      "Dead time": "DT.1 read at 50 % of VDDH on the pull-down (GN) and pull-up (GP) gate drives of XDRV by harness.output_stage.gate_dead_time",
+      "Dead time": "DT.1 uses GN and GP crossings at 50 % of VDDH for XDRV (data) and XENR (enable). The minimum dead time and total overlap count cover all transitions from both instances.",
       "Shoot-through": "ST.1 per edge by gate_driver.shoot_through_charge on the output devices' drain currents, window from 2 ns before the input edge to 10 ns after OUT settles",
       "SOA limits": "sky130_fd_pr__*_g5v0d10v5: VGS, VGD, VBS 5.5 V, VDS 11.0 V (SOA.1); every DUT node within VDDH +/- 0.20 V (SOA.3)",
       "Timing and output levels": "TIM.1–4 and out_high_v / out_low_v use the XDRV data path. The en_ measurements use XENR with IN held high. Charge extrema include every edge from both instances."

@@ -64,6 +64,7 @@
     "extra": {
       "DUT": "design/output_stage.spice, subckt output_stage: the klt netlist export of design/output_stage.sch (sha256 in 'DUT sha256')",
       "Stimulus": "IN rises at 10 ns and falls at 60 ns with 1 ns edges; EN at VDDH; OUT forced by an ideal voltage source at 0 V, VDDH and VDDH/2 (one instance each); i_out is the current through that source, positive when the driver sources",
+      "Peak current windows": "DRV.2 uses max i_o0 from the start of the IN rise at 10 ns to the start of the fall at 60 ns. DRV.3 uses -min i_oh from 60 ns to the end of the transient at 100 ns.",
       "Resistance windows": "mean of V_OUT and I_OUT from 25 ns to 55 ns (IN high, pull-up) and from 70 ns to 99 ns (IN low, pull-down)",
       "SOA limits": "sky130_fd_pr__*_g5v0d10v5: VGS, VGD, VBS 5.5 V, VDS 11.0 V (SOA.1); every DUT node within VDDH +/- 0.20 V (SOA.3)"
     },
