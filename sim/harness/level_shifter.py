@@ -1,309 +1,377 @@
-"""Level-shifter component bench driver: traces in, SOA and fail-safe checks out.
-
-BLOCK-SPECIFIC LAYER on the generic core, like :mod:`gate_driver`, whose
-extractors it calls and never restates. The generic ``cli run`` only reads the
-scalar ``m_*`` lines a deck prints; this module adds what the level-shifter
-bench (issue #4) needs beyond that:
-
-- the DUT (``design/level_shifter.spice``) is inlined into every deck through
-  the core's ``extra_subckts`` extension point, so the retained deck in the
-  evidence bundle is the exact netlist that ran;
-- one ``wrdata`` line is appended after each analysis, exporting every DUT
-  terminal node to the run's scratch directory;
-- the exported traces are read back and checked with
-  :func:`gate_driver.timing`, :func:`gate_driver.soa_check` and peak searches;
-  the results are merged into the point's measurements under ``measure`` names
-  the manifest declares with the literal expression ``0`` (they are computed
-  here, not by ngspice), so the generic evaluator and the append-only record
-  writer under :mod:`report` apply the manifest's limits unchanged.
-
-Nothing here is a spec bound: every limit comes from the manifest, which
-restates ``spec/target-spec.md``. Stdlib only.
-"""
+"""Simulate the level shifter and grade each saved analysis, including DC bias."""
 
 from __future__ import annotations
 
+import argparse
 import dataclasses
-import datetime as _dt
+import datetime as dt
 import hashlib
+import json
 import math
+import os
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 from . import gate_driver as gd
-from . import report as report_mod
-from . import toolchain as toolchain_mod
-from .corners import build_grid, parse_corner_list, resolve_corners, select_corner_names, supply_points
-from .pdk import find_pdk
+from . import report, toolchain
+from .corners import (
+    CORNERS,
+    build_grid,
+    parse_corner_list,
+    resolve_corners,
+    supply_points,
+)
+from .pdk import PdkNotFound, find_pdk
 from .runner import NgspiceMissing, ngspice_version, run_point
 from .testbench import freeze, load
 
 SIM_DIR = Path(__file__).resolve().parent.parent
-REPO_ROOT = SIM_DIR.parent
-DUT_PATH = REPO_ROOT / "design" / "level_shifter.spice"
-
-GND = "0"
-#: spec section 3.4, SOA.1 (``*_g5v0d10v5``) and SOA.2 (``*_01v8``).
-LIMITS_5V: dict[str, float] = {"gs": 5.5, "gd": 5.5, "ds": 11.0, "bs": 5.5}
-LIMITS_LV: dict[str, float] = {"gs": 1.95, "gd": 1.95, "ds": 1.95, "bs": 1.95}
-RAIL_MARGIN_V = 0.20
-H5V = ("P1", "P2", "N1", "N2")
-
-#: ngspice diagnostics that name a node with no DC path, an undefined value or
-#: a failed solve. Ordinary convergence notes are not matched.
-_FLOATING_RE = re.compile(
+ROOT = SIM_DIR.parent
+DUT_PATH = ROOT / "design/level_shifter.spice"
+LOGIC = "level_shifter"
+FAILSAFE = "level_shifter_failsafe"
+HV_LIMITS = {"gs": 5.5, "gd": 5.5, "ds": 11.0, "bs": 5.5}
+LV_LIMITS = dict.fromkeys(HV_LIMITS, 1.95)
+FLOATING = re.compile(
     r"singular matrix|floating node|no dc path|dc path to ground|undefined value|timestep too small",
     re.IGNORECASE,
 )
-
-#: Per experiment: ``(instance, IN node, VDDH node, VDDL node or GND, OUT node,
-#: OUTB node)`` for every DUT instance in its fragment.
-INSTANCES: dict[str, tuple[tuple[str, str, str, str, str], ...]] = {
-    "level_shifter": (("xdut", "in", "vddh", "vddl", "out", "outb"),),
-    "level_shifter_failsafe": (
-        ("xdut_s", "ins", "vddhs", GND, "outs", "outbs"),
-        ("xdut_r", "inr", "vddhr", GND, "outr", "outbr"),
-        ("xdut_l", "inl", "vddhl", GND, "outl", "outbl"),
-    ),
-}
+RAMP_NAMES = ("step", "1us", "1ms", "10ms")
 
 
-class BenchError(ValueError):
-    """A trace file or bench result that cannot be read as the contract requires."""
-
-
-def devices(instance: str, in_node: str, vddh_node: str, vddl_node: str, out_node: str, outb: str) -> list[gd.Device]:
-    """The eight DUT transistors of one instance; ``Device`` order is gate,
-    drain, source, body. Ports are top-level nodes; only INB and INBB are
-    instance-local."""
-    p = f"{instance}."
-    return [
-        gd.Device("P1", out_node, outb, vddh_node, vddh_node),
-        gd.Device("P2", outb, out_node, vddh_node, vddh_node),
-        gd.Device("N1", f"{p}inbb", outb, GND, GND),
-        gd.Device("N2", f"{p}inb", out_node, GND, GND),
-        gd.Device("MP1", in_node, f"{p}inb", vddl_node, vddl_node),
-        gd.Device("MN1", in_node, f"{p}inb", GND, GND),
-        gd.Device("MP2", f"{p}inb", f"{p}inbb", vddl_node, vddl_node),
-        gd.Device("MN2", f"{p}inb", f"{p}inbb", GND, GND),
-    ]
-
-
-def node_names(slug: str) -> list[str]:
-    """``v()`` node names covering every terminal of every DUT instance."""
-    out: list[str] = []
-    for inst, in_node, vddh_node, vddl_node, out_node, outb_node in INSTANCES[slug]:
-        out += [in_node, vddh_node, out_node, outb_node, f"{inst}.inb", f"{inst}.inbb"]
-        if vddl_node != GND:
-            out.append(vddl_node)
-    return list(dict.fromkeys(out))
-
-
-def soa_summary(
-    t, traces: dict[str, list[float]], nodes: tuple[str, str, str, str, str], vddl: float
-) -> tuple[int, int]:
-    """``(violations, rail_tracking_exceptions)`` for one DUT instance.
-
-    SOA.1 limits apply to the ``*_g5v0d10v5`` devices. SOA.2's 1.95 V limit
-    applies to the ``*_01v8`` devices; a terminal whose peak lies in
-    (1.95 V, ``vddl``] is the spec's bounded rail-tracking exception (section
-    3.4, open item 7.1) and is counted separately. Anything above ``vddl``
-    is a violation.
-    """
-    dev = devices(*nodes)
-    hv = [d for d in dev if d.name in H5V]
-    lv = [d for d in dev if d.name not in H5V]
-    violations = gd.soa_check(t, traces, hv, {d.name: LIMITS_5V for d in hv})
-    exceptions = 0
-    for item in gd.soa_check(t, traces, lv, {d.name: LIMITS_LV for d in lv}):
-        if item.v_peak <= vddl + 1e-9:
-            exceptions += 1
-        else:
-            violations.append(item)
-    return len(violations), exceptions
-
-
-def rail_violations(t, traces: dict[str, list[float]], nodes: list[str], vddh: str) -> int:
-    """SOA.3: samples where a VDDH-domain node leaves [-0.20, VDDH + 0.20] V.
-
-    The rail is read sample by sample, so a ramping or stepping VDDH is
-    compared with itself, never with a settled value.
-    """
-    gd._validated(t, {name: traces[name] for name in [*nodes, vddh]})
-    rail = traces[vddh]
-    return sum(
-        1
-        for name in nodes
-        for sample, supply in zip(traces[name], rail)
-        if sample > supply + RAIL_MARGIN_V or sample < -RAIL_MARGIN_V
-    )
-
-
-def floating_node_lines(log: str) -> list[str]:
-    """Log lines that name a floating, singular or undefined node."""
-    return [line.strip() for line in log.splitlines() if _FLOATING_RE.search(line)]
-
-
-def read_wrdata(path: Path) -> tuple[list[float], dict[str, list[float]]]:
-    """``(time, {node: values})`` from a ``wrdata`` file written in
-    single-scale form with a name header (``set wr_singlescale`` and ``set
-    wr_vecnames``). Each ``v(node)`` column becomes key ``node``."""
-    lines = path.read_text().splitlines()
-    if len(lines) < 3:
-        raise BenchError(f"{path.name}: fewer than two samples")
-    names = [name[2:-1] for name in lines[0].split()[1:]]
-    columns: list[list[float]] = [[] for _ in range(len(names) + 1)]
-    for raw in lines[1:]:
-        fields = raw.split()
-        if len(fields) != len(names) + 1:
+def terminals(dut, instance, ports):
+    """Map the model and D/G/S/B pins of the actual deck to saved node names."""
+    devices = []
+    for line in dut.lower().splitlines():
+        fields = line.split()
+        if not fields or not fields[0].startswith("x"):
             continue
-        for index, field in enumerate(fields):
-            columns[index].append(float(field))
-    if len(columns[0]) < 2:
-        raise BenchError(f"{path.name}: fewer than two samples")
-    traces = {name: columns[i + 1] for i, name in enumerate(names)}
-    for name, values in traces.items():
-        if any(not math.isfinite(v) for v in values):
-            raise BenchError(f"{path.name}: node {name} has a non-finite sample")
-    return columns[0], traces
+        model_index = next(
+            (i for i, token in enumerate(fields) if token.startswith("sky130_fd_pr__")), None
+        )
+        if model_index is None:
+            raise ValueError(f"Unknown primitive on {fields[0]}")
+        model = fields[model_index].removeprefix("sky130_fd_pr__")
+        if model in {"res_xhigh_po", "cap_mim_m3_1"}:
+            continue
+        family = model.split("_", 1)[-1]
+        if model_index != 5 or family not in {"g5v0d10v5", "01v8"}:
+            raise ValueError(f"No terminal rules for {fields[0]} {model}")
+        drain, gate, source, body = (ports.get(pin, f"{instance}.{pin}") for pin in fields[1:5])
+        devices.append((gd.Device(f"{instance}.{fields[0]}", gate, drain, source, body), family))
+    if not devices:
+        raise ValueError("Empty DUT device list")
+    return devices
 
 
-def dut_lines(_pdk) -> list[str]:
-    """``extra_subckts`` callable: the DUT subckt, inlined verbatim."""
-    return [DUT_PATH.read_text().rstrip("\n")]
+def instances(tb, dut):
+    """Resolve every level_shifter instance from the frozen bench and DUT port lists."""
+    ports = next(
+        line.lower().split()[2:]
+        for line in dut.splitlines()
+        if line.lower().startswith(".subckt level_shifter ")
+    )
+    groups = []
+    for line in tb.captured_netlist().decode().lower().splitlines():
+        fields = line.split()
+        if fields and fields[-1] == "level_shifter" and fields[0].startswith("x"):
+            pins = dict(zip(ports, fields[1:-1], strict=True))
+            groups.append((pins, terminals(dut, fields[0], pins)))
+    if not groups:
+        raise ValueError("No level shifter instances in the bench")
+    return groups
 
 
-def dut_sha256() -> str:
-    return hashlib.sha256(DUT_PATH.read_bytes()).hexdigest()
+def stress(t, v, groups, *, op=False):
+    """Count failing terminal peaks and samples outside the instantaneous HV rails."""
+    violations = exceptions = 0
+    rail = 0
+    for pins, group in groups:
+        hv_nodes = set()
+        devices = [dev for dev, _ in group]
+        limits = {dev.name: HV_LIMITS if family == "g5v0d10v5" else LV_LIMITS for dev, family in group}
+        # Only a difference physically wired across VDDL and ground tracks that
+        # rail by construction. An independent IN pulse never qualifies.
+        tracking = {
+            (dev.name, term)
+            for dev, family in group
+            if family == "01v8"
+            for term, a, b in dev.terminal_pairs()
+            if pins["vddl"] != "0" and {a, b} == {pins["vddl"], "0"}
+        }
+        for hit in gd.soa_check(t, v, devices, limits, operating_point=op):
+            if (hit.device, hit.terminal) in tracking and hit.v_peak <= 1.98:
+                exceptions += 1
+            else:
+                violations += 1
+        for dev, family in group:
+            if family == "g5v0d10v5":
+                hv_nodes.update((dev.drain, dev.source))
+        hv_nodes -= {"0", pins["vddh"], pins["vddl"]}
+        rail += sum(
+            value < -0.2 or value > vh + 0.2
+            for node in hv_nodes
+            for value, vh in zip(v[node], v[pins["vddh"]])
+        )
+    return violations, exceptions, rail
 
 
-def exporting(tb, trace_dir: Path):
-    """``(copy of tb, number of exports)``: the same manifest with one
-    ``wrdata`` line after each analysis, naming ``trace_dir/<k>.dat``."""
-    names = node_names(tb.experiment)
-    lines: list[str] = []
-    count = 0
+def read_trace(path, op):
+    """Read single-scale wrdata. Reject incomplete rows and invalid analyses."""
+    with path.open() as f:
+        header = f.readline().lower().split()
+        names = [name[2:-1] if name.startswith("v(") else name for name in header[1:]]
+        if not names or len(set(names)) != len(names):
+            raise ValueError(f"{path.name}: missing or duplicate trace names")
+        columns = [[] for _ in header]
+        for row in f:
+            fields = row.split()
+            if len(fields) != len(columns):
+                raise ValueError(f"{path.name}: incomplete trace row")
+            for col, value in zip(columns, fields):
+                col.append(float(value))
+    t = columns[0]
+    if (op and len(t) != 1) or (not op and (header[0] != "time" or len(t) < 2)):
+        raise ValueError(f"{path.name}: unexpected analysis or sample count")
+    v = dict(zip(names, columns[1:]))
+    gd._validated(t, v, operating_point=op)
+    v["0"] = [0.0] * len(t)
+    return t, v
+
+
+def exporting(tb, groups, directory):
+    nodes = {
+        pin for _, group in groups for dev, _ in group for _, a, b in dev.terminal_pairs() for pin in (a, b)
+    }
+    vectors = [f"v({node})" for node in sorted(nodes - {"0"})]
+    currents = ["i(vh)", "i(vl)", "i(vi)"] if tb.experiment == LOGIC else ["i(vh)", "i(vbias)"]
+    lines, exports = [], []
     for line in tb.analyses:
         lines.append(line)
-        if line.split()[0] in ("tran", "dc", "op"):
-            lines.append(f"wrdata {trace_dir / f'{count}.dat'} " + " ".join(f"v({n})" for n in names))
-            count += 1
-    return dataclasses.replace(tb, analyses=tuple(lines)), count
+        kind = line.split()[0]
+        if kind in ("tran", "op"):
+            path = directory / f"{len(exports)}.dat"
+            lines.append(f"wrdata {path.name} " + " ".join(vectors + currents))
+            if kind == "op":
+                lines.append("print " + " ".join(vectors))
+            exports.append((path, kind == "op"))
+    return dataclasses.replace(tb, analyses=tuple(lines), measure={"export_done": "1"}), exports
 
 
-def evaluate(slug: str, traces_dir: Path, vddl: float, vddh: float, log: str) -> dict[str, float]:
-    """Derived measurements for one PVT point, from its exported traces."""
-    paths = sorted(traces_dir.glob("*.dat"), key=lambda p: int(p.stem))
-    if not paths:
-        raise BenchError(f"{traces_dir}: no trace file was exported")
-    out: dict[str, float] = {"soa_violations": 0.0, "soa_rail_violations": 0.0,
-                             "floating_nodes": float(len(floating_node_lines(log)))}
-    peak: dict[tuple[int, str], float] = {}
-    timing: dict[str, float] = {}
-    for index, path in enumerate(paths):
-        t, traces = read_wrdata(path)
-        for nodes in INSTANCES[slug]:
-            in_node, vddh_node, vddl_node, out_node, outb_node = nodes[1:]
-            local = {**traces, GND: [0.0] * len(t)}
-            if vddl_node == GND:
-                local["vddl"] = [0.0] * len(t)
-            violations, _ = soa_summary(t, local, nodes, vddl)
-            out["soa_violations"] += violations
-            out["soa_rail_violations"] += rail_violations(t, local, [out_node, outb_node], vddh_node)
-            peak[(index, out_node)] = max(traces[out_node])
-            if slug == "level_shifter":
-                timing = gd.timing(t, traces[in_node], traces[out_node], vddl=vddl, vddh=vddh).summary()
-    if slug == "level_shifter":
-        out["t_pd_lh_s"] = timing.get("t_pd_lh_s", float("nan"))
-        out["t_pd_hl_s"] = timing.get("t_pd_hl_s", float("nan"))
-        out["t_r_s"] = timing.get("t_r_s", float("nan"))
-        out["t_f_s"] = timing.get("t_f_s", float("nan"))
-    else:
-        out["out_peak_step_v"] = peak[(0, "outs")]
-        out["out_peak_ramp_1us_v"] = peak[(0, "outr")]
-        out["out_peak_ramp_slow_v"] = peak[(len(paths) - 1, "outl")]
+def mean_current(t, waveform):
+    charge = sum((a + b) * (t1 - t0) / 2 for a, b, t0, t1 in zip(waveform, waveform[1:], t, t[1:]))
+    return abs(charge / (t[-1] - t[0]))
+
+
+def powered(t, v, vddl, vddh):
+    # One settled microsecond on each side of the falling edge at 6 us.
+    high_t, hi = gd.crop(t, v, 4.9e-6, 5.9e-6)
+    low_t, lo = gd.crop(t, v, 8.9e-6, 9.9e-6)
+    if min(hi["in"]) < 0.99 * vddl or max(lo["in"]) > 0.01 * vddl:
+        raise ValueError("IN did not reach both rails in the settled windows")
+    values = gd.timing(t, v["in"], v["out"], vddl=vddl, vddh=vddh).summary()
+    return {
+        **values,
+        "out_high_fraction": min(hi["out"]) / vddh,
+        "out_low_v": max(lo["out"]),
+        "outb_high_fraction": min(lo["outb"]) / vddh,
+        "outb_low_v": max(hi["outb"]),
+        "floating_out_peak_v": max(v["out_f"]),
+        "vddl_v": vddl,
+        "in_high_current_a": max(map(abs, hi["i(vi)"])),
+        "i_vddh_static_a": max(mean_current(high_t, hi["i(vh)"]), mean_current(low_t, lo["i(vh)"])),
+        "i_vddl_static_a": max(mean_current(high_t, hi["i(vl)"]), mean_current(low_t, lo["i(vl)"])),
+    }
+
+
+def evaluate(slug, exports, groups, vddl, vddh, log):
+    out = {
+        "floating_nodes": len(FLOATING.findall(log)),
+        "soa_violations": 0,
+        "soa_rail_tracking_exceptions": 0,
+        "soa_rail_violations": 0,
+    }
+    for index, (path, op) in enumerate(exports):
+        t, v = read_trace(path, op)
+        violations, exceptions, rail = stress(t, v, groups, op=op)
+        out["soa_violations"] += violations
+        out["soa_rail_tracking_exceptions"] += exceptions
+        out["soa_rail_violations"] += rail
+        if slug == LOGIC:
+            out.update(powered(t, v, vddl, vddh))
+        else:
+            target = vddh if index < 2 else 5.5
+            if not math.isclose(v["vddh"][-1], target) or (not op and abs(v["vddh"][0]) > 1e-6):
+                raise ValueError(f"{path.name}: VDDH did not reach the intended endpoints")
+            key = "out_peak_" + RAMP_NAMES[index // 2] + "_v"
+            out[key] = max(out.get(key, -math.inf), *(max(v[n]) for n in ("out", "out_f", "out_dc")))
+            out["in_current_a"] = max(out.get("in_current_a", 0), max(map(abs, v["i(vbias)"])))
+            if not op:
+                out["i_vddh_absent_a"] = max(out.get("i_vddh_absent_a", 0), mean_current(t, v["i(vh)"]))
     return out
 
 
-def run(slug: str, corners: str | None = None, write: bool = True, subset_reason: str = "") -> int:
-    """Run one level-shifter experiment over its grid; record it when ``write``."""
+def supply_pair(point, cross_pairs):
+    if cross_pairs:
+        return {4.5: 1.98, 5.5: 1.62}[point.vdd]
+    return gd.vddl_of(point)
+
+
+def run(
+    slug,
+    corners=None,
+    write=True,
+    subset_reason="",
+    nominal=False,
+    cross_pairs=False,
+    negative_control=False,
+):
     tb = load(SIM_DIR / slug)
-    names = parse_corner_list(corners) if corners else None
-    selected = resolve_corners(select_corner_names(names, tb.corners))
-    pdk = find_pdk(SIM_DIR)
-    ngspice = ngspice_version()
-    pins = toolchain_mod.load_pins(SIM_DIR)
-    drifts = toolchain_mod.check(pdk.version, ngspice, sys.version.split()[0], pins)
-    if drifts:
-        print(toolchain_mod.format_drifts(drifts), file=sys.stderr)
-        return 3
-    points = build_grid(selected, tb.temperatures_c, supply_points(tb.nominal_supply_v, tb.supply_tolerance))
-    started = _dt.datetime.now(_dt.timezone.utc)
-    git = report_mod.git_provenance(REPO_ROOT)
-    bundle = None
-    if write:
-        if not report_mod.matrix_conformance(tb, points)["full"] and not subset_reason.strip():
-            print("error: subset of the mandated PVT matrix needs --subset-reason", file=sys.stderr)
-            return 2
-        record_id, bundle = report_mod.reserve_record_id(REPO_ROOT, tb.experiment_dir, started, git)
-    workdir = (bundle / "scratch") if bundle else tb.experiment_dir / "_build" / started.strftime("run-%Y%m%dT%H%M%S")
-    traces = workdir / "traces"
-    workdir.mkdir(parents=True, exist_ok=True)
-    freeze(tb, workdir / "frozen")
-    deck_tb, exports = exporting(tb, traces)
-    results = []
-    for point in points:
-        traces.mkdir(exist_ok=True)
-        for stale in traces.glob("*.dat"):
-            stale.unlink()
-        result = run_point(deck_tb, pdk, point, workdir, log_dir=bundle, extra_subckts=dut_lines)
-        if result.status == "ok" and len(list(traces.glob("*.dat"))) != exports:
-            result.status, result.message = "failed", "a trace export is missing"
-        if result.status == "ok":
-            vddl = 0.0 if slug.endswith("failsafe") else gd.vddl_of(point)
-            try:
-                derived = evaluate(slug, traces, vddl, point.vdd, result.log_path.read_text())
-                if not all(math.isfinite(v) for v in derived.values()):
-                    raise BenchError("nonfinite derived measurement")
-                result.measurements.update(derived)
-            except (BenchError, gd.TraceError, OSError) as exc:
-                result.status, result.message = "failed", f"trace check failed: {exc}"
-        results.append(result)
-        print(result.point.corner_id, result.status, result.message)
-    if not write:
-        return 0 if all(r.status == "ok" for r in results) else 1
-    wall = (_dt.datetime.now(_dt.timezone.utc) - started).total_seconds()
-    record = report_mod.build_record(
-        tb, pdk, points, results, ngspice, REPO_ROOT, record_id, started.isoformat(), wall,
-        subset_reason=subset_reason, git=git, evidence_dir=bundle,
-        toolchain=toolchain_mod.summary(drifts, pins, allowed=False),
+    if negative_control:
+        if slug != FAILSAFE or corners or cross_pairs:
+            raise ValueError("The NC-1 negative control runs at N0 in the fail-safe bench")
+        nominal = True
+    selected = resolve_corners(parse_corner_list(corners) if corners else tb.corners)
+    points = build_grid(
+        selected, tb.temperatures_c, supply_points(tb.nominal_supply_v, tb.supply_tolerance)
     )
-    record["evidence"]["extra"]["dut_sha256"] = dut_sha256()
-    report_mod.write_netlist_snapshot(tb, tb.experiment_dir, record_id)
-    report_mod.finalize_bundle(bundle)
-    path = report_mod.write_record(record, tb.experiment_dir)
-    print(f"wrote {path}  status={record['status']}")
+    if nominal or cross_pairs:
+        if cross_pairs and slug != LOGIC:
+            raise ValueError("Cross-supply pairs apply to the powered logic bench")
+        points = build_grid([CORNERS["tt"]], [27], [4.5, 5.5] if cross_pairs else [5.0])
+        subset_reason = subset_reason or (
+            "Cross-supply pairs at tt, 27 C" if cross_pairs else "Nominal point N0"
+        )
+    if write and set(points) != set(gd.p45_grid()) and not subset_reason.strip():
+        raise ValueError("A recorded subset needs --subset-reason")
+    pdk, spice = find_pdk(SIM_DIR), ngspice_version()
+    pins = toolchain.load_pins(SIM_DIR)
+    drifts = toolchain.check(pdk.version, spice, sys.version.split()[0], pins)
+    if drifts:
+        print(toolchain.format_drifts(drifts), file=sys.stderr)
+        return 3
+    dut = DUT_PATH.read_bytes()
+    if negative_control:
+        dut, count = re.subn(rb"(?im)^x(?:no|rout)[ \t][^\n]*(?:\n\+[^\n]*)*\n", b"", dut)
+        if count != 2:
+            raise ValueError("Expected both NC-1 output pull-down elements")
+        tb = dataclasses.replace(
+            tb, claim="NC-1 known-bad variant with No and Rout removed. FS.1 must fail."
+        )
+    dut_text = dut.decode()
+    groups = instances(tb, dut_text)
+    lib_sha = hashlib.sha256(pdk.model_lib.read_bytes()).hexdigest()
+    started = dt.datetime.now(dt.timezone.utc)
+    git = report.git_provenance(ROOT)
+    if os.environ.get("RS_SYNTHETIC_HEAD") == "1":
+        commit = os.environ["RS_COMMIT"]
+        git.update(commit=commit, short=commit[:7], branch="batch archive")
+    bundle = None
+    record_id = "disposable"
+    if write:
+        record_id, bundle = report.reserve_record_id(ROOT, tb.experiment_dir, started, git)
+    results = []
+    scratch = tb.experiment_dir / "_build"
+    scratch.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=scratch) as tmp:
+        work = Path(tmp)
+        freeze(tb, (bundle or work) / "frozen")
+        for point in points:
+            vddl = supply_pair(point, cross_pairs)
+            point_tb = dataclasses.replace(tb, params={"ls_vddl": str(vddl)}) if slug == LOGIC else tb
+            point_dir = work / point.corner_id
+            deck_tb, exports = exporting(point_tb, groups, point_dir)
+            result = run_point(
+                deck_tb, pdk, point, point_dir, log_dir=bundle, extra_subckts=lambda _: [dut_text]
+            )
+            if result.status == "ok":
+                try:
+                    derived = evaluate(slug, exports, groups, vddl, point.vdd, result.log_path.read_text())
+                    if set(tb.measure) - derived.keys() or not all(
+                        math.isfinite(v) for v in derived.values()
+                    ):
+                        raise ValueError("Incomplete derived measurements")
+                    result.measurements = {key: derived[key] for key in tb.measure}
+                except (ValueError, KeyError, OSError) as exc:
+                    result.status, result.message = "failed", str(exc)
+            if result.status == "ok" and bundle:
+                path = bundle / (point.corner_id + ".json")
+                path.write_text(json.dumps(result.measurements, indent=2, allow_nan=False) + "\n")
+            if result.status != "ok" and not write:
+                print(result.log_path.read_text()[-1600:], file=sys.stderr)
+            print(point.corner_id, result.status, result.message, flush=True)
+            results.append(result)
+            for path, _ in exports:
+                path.unlink(missing_ok=True)
+    if lib_sha != hashlib.sha256(pdk.model_lib.read_bytes()).hexdigest():
+        raise ValueError("Model library changed during the run")
+    ext = dataclasses.replace(
+        tb.evidence,
+        extra={
+            **tb.evidence.extra,
+            "dut_sha256": hashlib.sha256(dut).hexdigest(),
+            "Model library": pdk.model_lib_rel,
+            "Model SHA-256": lib_sha,
+            "Sections": ", ".join(sorted({s for p in points for s in p.corner.sections})),
+            "SOURCES": pdk.version,
+            "Seed": "not applicable (deterministic process sections)",
+        },
+    )
+    record = report.build_record(
+        tb,
+        pdk,
+        points,
+        results,
+        spice,
+        ROOT,
+        record_id,
+        started.isoformat(),
+        (dt.datetime.now(dt.timezone.utc) - started).total_seconds(),
+        subset_reason=subset_reason,
+        git=git,
+        extensions=ext,
+        toolchain=toolchain.summary(drifts, pins, allowed=False),
+        evidence_dir=bundle,
+    )
+    if write:
+        report.write_netlist_snapshot(tb, tb.experiment_dir, record_id)
+        print(f"wrote {report.write_record(record, tb.experiment_dir)}")
+        report.finalize_bundle(bundle)
     for failure in record["checks"]["failures"]:
-        print("FAIL:", report_mod.describe_failure(failure), file=sys.stderr)
+        print("FAIL", failure["at"], report.describe_failure(failure), file=sys.stderr)
+    print(record["status"])
     return 0 if record["status"] in ("pass", "characterized") else 1
 
 
-def main(argv: list[str] | None = None) -> int:
-    import argparse
-
-    parser = argparse.ArgumentParser(prog="harness.level_shifter", description=__doc__)
-    sub = parser.add_subparsers(dest="command", required=True)
-    p_run = sub.add_parser("run", help="run one level-shifter experiment")
-    p_run.add_argument("experiment", choices=sorted(INSTANCES))
-    p_run.add_argument("--corners", default=None)
-    p_run.add_argument("--no-write", action="store_true")
-    p_run.add_argument("--subset-reason", default="")
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    p = parser.add_subparsers(dest="command", required=True).add_parser("run")
+    p.add_argument("experiment", choices=(LOGIC, FAILSAFE))
+    selection = p.add_mutually_exclusive_group()
+    selection.add_argument("--corners")
+    selection.add_argument("--nominal", action="store_true")
+    selection.add_argument("--cross-pairs", action="store_true")
+    p.add_argument("--no-write", action="store_true")
+    p.add_argument(
+        "--negative-control",
+        action="store_true",
+        help="remove the NC-1 output pull-down at N0 (expect failure)",
+    )
+    p.add_argument("--subset-reason", default="")
     args = parser.parse_args(argv)
     try:
-        return run(args.experiment, corners=args.corners, write=not args.no_write,
-                   subset_reason=args.subset_reason)
-    except (NgspiceMissing, OSError, ValueError) as exc:
+        return run(
+            args.experiment,
+            args.corners,
+            not args.no_write,
+            args.subset_reason,
+            args.nominal,
+            args.cross_pairs,
+            args.negative_control,
+        )
+    except (NgspiceMissing, PdkNotFound, OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 

@@ -1,22 +1,13 @@
-* level shifter component bench: VDDL absent (spec FS.1, FS.2; NC-1 stimulus).
-* Three DUT instances, one per VDDH power-up shape, all with VDDL = 0:
-*   XDUT_S  VDDH steps to vdd_val in 1 ns while IN toggles 0 <-> 1.8 V
-*   XDUT_R  VDDH ramps 0 -> 5.5 V in 1 us, IN = 1.98 V DC
-*   XDUT_L  VDDH ramps 0 -> 5.5 V in 5.5 ms (about 1 V/ms), IN = 1.98 V DC
-* An unconnected IN is IN = 0 V through the DUT's own 1 M pull-down, which the
-* low phases of IN_S cover.
-VDDHS VDDHS GND PWL(0 0 10n 0 10.001n {vdd_val} 20u {vdd_val})
-VINS INS GND PWL(0 0 1n 0 2n 1.8 8n 1.8 9n 0 11n 0 12n 1.8 58n 1.8 59n 0 20u 0)
-CLOADS OUTS GND 100f
-CLBADS OUTBS GND 100f
-XDUT_S INS VDDHS 0 GND OUTS OUTBS level_shifter
-VDDHR VDDHR GND PWL(0 0 1u 0 2.001u 5.5 20u 5.5 6m 5.5)
-VINR INR GND DC 1.98
-CLOADR OUTR GND 100f
-CLBADR OUTBR GND 100f
-XDUT_R INR VDDHR 0 GND OUTR OUTBR level_shifter
-VDDHL VDDHL GND PWL(0 0 1u 0 5.501m 5.5 6m 5.5)
-VINL INL GND DC 1.98
-CLOADL OUTL GND 100f
-CLBADL OUTBL GND 100f
-XDUT_L INL VDDHL 0 GND OUTL OUTBL level_shifter
+* DC is the settled end of the selected ramp. Transients start at zero.
+VH vddh 0 DC {ls_target} PWL(0 0 10n 0 {10n+ls_rise} {ls_target})
+VI in 0 PULSE(0 1.8 5n 1n 1n 4.999u 10u)
+VBIAS in_dc 0 1.98
+XDUT in vddh 0 0 out outb level_shifter
+XOPEN in_f vddh 0 0 out_f outb_f level_shifter
+XBIAS in_dc vddh 0 0 out_dc outb_dc level_shifter
+CO out 0 100f
+CB outb 0 100f
+COF out_f 0 100f
+CBF outb_f 0 100f
+COD out_dc 0 100f
+CBD outb_dc 0 100f

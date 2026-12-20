@@ -1,0 +1,19 @@
+# Supply-qualified level shifter
+
+Instantiate `Xls IN VDDH VDDL GND OUT OUTB level_shifter`. The substrate and all returns share GND. VDDL is both the 1.62–1.98 V logic-domain supply and the enable input. At VDDH of 4.50–5.50 V, a high IN requests high OUT and low OUTB. A low or open IN requests low OUT and high OUTB. With VDDL at zero, the circuit disables the pull-down on OUTB even if IN is driven high. OUT is the active-high control for stage #6. OUTB is a resistor-loaded complement. Both pins are characterized with 100 fF to GND per pin.
+
+| Instance | SKY130 primitive | W / L (µm) | Function |
+|---|---|---:|---|
+| Nen | nfet_g5v0d10v5 | 18 / 0.5 | Upper series switch. Its gate is wired to VDDL and its drain can see VDDH. |
+| Nin | nfet_g5v0d10v5 | 18 / 0.5 | Lower series switch controlled by IN. With both switches on the stack discharges OUTB against Rup. Thick oxide accepts the independent 1.98 V input when VDDL is absent. |
+| Po | pfet_g5v0d10v5 | 2 / 0.5 | Charges OUT from VDDH when OUTB is low. The small drain limits capacitive feedthrough on startup. |
+| No | nfet_g5v0d10v5 | 3 / 0.5 | Discharges OUT when OUTB rises. |
+| Rup / Rdiv | res_xhigh_po | 0.35 / 17 and 0.35 / 450 | Set the default high on OUTB and leave headroom below VDDH. Rup sources static current when the stack is on and sets the slower recovery edge. |
+| Rin / Rout | res_xhigh_po | 0.35 / 147 each | Provide DC returns for an open IN and for OUT before No conducts. |
+| Rmid | res_xhigh_po | 0.35 / 300 | Discharges MID between the two series switches when both are off. |
+| Cstart | cap_mim_m3_1 | 12 / 12 | Couples a fast rising VDDH onto OUTB to keep Po off and turn No on during power-up. |
+| Cmid | cap_mim_m3_1 | 8 / 8 | Shunts gate feedthrough at MID during input transitions with VDDL absent. |
+
+The four MOSFETs have substrate or well contacts tied to their respective source rails, except Nen, whose body is grounded and source is MID. All use the 5 V device family. Every signal node has a DC path. The design trades static current in Rup for a deterministic disabled state. Integration still requires the separate VDDH UVLO and output-stage clamp.
+
+The [component guide](../sim/level_shifter/README.md) documents the load, waveforms, extraction and evidence layout. To reproduce the SPICE view, netlist the schematic with the sky130A xschemrc, SPICE output and `top_is_subckt=1`. The committed netlist omits the machine-specific first `sch_path` comment.

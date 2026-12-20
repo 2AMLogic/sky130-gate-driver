@@ -1,8 +1,8 @@
 {
   "name": "level_shifter",
   "netlist": "ls_logic.spice",
-  "description": "Fail-safe 1.8 V to 5 V level shifter: both logic states, IN to OUT delay into 100 fF per output, and terminal SOA on every DUT device, over grid P45.",
-  "claim": "OUT is high (>= 0.9 VDDH) for IN high and low (< 0.2 V) for IN low at every P45 point; no DUT terminal exceeds its spec section 3.4 limit; IN to OUT delay is recorded for the #6 interface.",
+  "description": "Powered logic, delay and open-input behavior with 100 fF on each output.",
+  "claim": "Both outputs settle to the specified logic levels in both input states at each tested supply pair. A floating input selects low OUT.",
   "netlist_provenance": "schematic",
   "nominal_supply_v": 5.0,
   "supply_tolerance": 0.1,
@@ -17,66 +17,68 @@
   "analyses": [
     "set wr_singlescale",
     "set wr_vecnames",
-    "tran 0.05n 300n 0 0.05n"
+    "set numdgt=15",
+    "tran 1n 10u 0 1n"
   ],
   "params": {
-    "ls_vddl_ratio": "0.36"
+    "ls_vddl": "1.8"
   },
   "measure": {
-    "out_high_v": "maximum(v(out))",
-    "out_low_v": "minimum(v(out))",
-    "outb_high_v": "maximum(v(outb))",
-    "outb_low_v": "minimum(v(outb))",
-    "i_vddh_static_a": "abs(mean(@vddh[i]))",
-    "i_vddl_static_a": "abs(mean(@vddl[i]))",
+    "out_high_fraction": "0",
+    "outb_high_fraction": "0",
+    "out_low_v": "0",
+    "outb_low_v": "0",
+    "floating_out_peak_v": "0",
     "t_pd_lh_s": "0",
     "t_pd_hl_s": "0",
     "t_r_s": "0",
     "t_f_s": "0",
+    "i_vddh_static_a": "0",
+    "i_vddl_static_a": "0",
+    "vddl_v": "0",
     "soa_violations": "0",
     "soa_rail_violations": "0",
-    "floating_nodes": "0"
+    "floating_nodes": "0",
+    "soa_rail_tracking_exceptions": "0",
+    "in_high_current_a": "0"
   },
   "checks": {
-    "out_high_v": {
-      "min": 4.05,
-      "description": "OUT high level >= 0.9 * lowest VDDH (4.50 V)"
+    "out_high_fraction": {
+      "min": 0.9
+    },
+    "outb_high_fraction": {
+      "min": 0.9
     },
     "out_low_v": {
-      "max": 0.2,
-      "description": "OUT low level < 0.2 V"
-    },
-    "outb_high_v": {
-      "min": 4.05,
-      "description": "OUTB high level >= 0.9 * lowest VDDH"
+      "max": 0.19999999999999998
     },
     "outb_low_v": {
-      "max": 0.2,
-      "description": "OUTB low level < 0.2 V"
+      "max": 0.19999999999999998
+    },
+    "floating_out_peak_v": {
+      "max": 0.19999999999999998
     },
     "soa_violations": {
-      "max": 0,
-      "description": "gate_driver.soa_check violations over the whole transient, spec SOA.1 and SOA.2 (SOA.2's 30 mV rail-tracking exception applied, reported separately)"
+      "max": 0
     },
     "soa_rail_violations": {
-      "max": 0,
-      "description": "VDDH-domain node above VDDH + 0.20 V or below -0.20 V, spec SOA.3"
+      "max": 0
     },
     "floating_nodes": {
-      "max": 0,
-      "description": "ngspice log names a singular, floating or DC-path-less node"
+      "max": 0
+    },
+    "in_high_current_a": {
+      "max": 1e-05
     }
   },
   "evidence": {
     "record_kind": "corner-matrix",
     "extra": {
-      "DUT": "design/level_shifter.spice, subckt level_shifter (sha256 in dut_sha256)",
-      "Load": "100 fF ideal to GND on OUT and on OUTB",
-      "SOA limits": "sky130_fd_pr__*_g5v0d10v5: VGS, VGD, VBS 5.5 V, VDS 11.0 V (SOA.1); sky130_fd_pr__*_01v8: 1.95 V, with a terminal at or below the point's VDDL rail counted as the SOA.2 rail-tracking exception, never above VDDL"
+      "Load": "100 fF to ground per output on every DUT instance",
+      "SOA limits": "Each g5v0d10v5 MOS: |VGS|, |VGD| and |VBS| ≤ 5.5 V, |VDS| ≤ 11 V. High-domain nodes within −0.20 V to VDDH + 0.20 V. All four MOS use thick oxide. No SOA.2 exceptions apply."
     },
     "notes": [
-      "Derived per-point measurements (t_pd_lh_s, t_pd_hl_s, t_r_s, t_f_s, soa_* and floating_nodes) are computed by sim/harness/level_shifter.py from the wrdata traces the retained deck exports after its analysis.",
-      "Delay is measured at 50 % of VDDL to 50 % of VDDH by gate_driver.timing; it is characterization for the #6 interface, not a spec row of this block."
+      "Run with python3 -m sim.harness.level_shifter. Derived measurements replace the scalar placeholders after each trace is read."
     ]
   }
 }

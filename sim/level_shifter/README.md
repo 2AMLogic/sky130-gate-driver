@@ -1,0 +1,34 @@
+# Level-shifter component benches
+
+Run from the repository root with ngspice 47 or later and the sky130A installation pinned in `sim/pdk.json` and `sim/toolchain.json`.
+
+```sh
+sim/level_shifter/run.sh level_shifter --nominal
+sim/level_shifter/run.sh level_shifter_failsafe --nominal
+sim/level_shifter/run.sh level_shifter_failsafe --negative-control
+```
+
+The third command removes both output pull-down paths in a copy of the DUT. Its record should fail FS.1. Add `--no-write` to grade a disposable run. Both modes return a nonzero exit code for a simulation, extraction, or limit failure.
+
+The wrapper calls `python3 -m sim.harness.level_shifter run`. It composes the deck with the xschem netlist, exports terminal voltages and voltage-source branch currents, and grades the waveforms. The generic harness CLI can discover both manifests. Use the component entry point to run them.
+
+The powered bench checks the driven DUT and a separately supplied DUT with an open input. Each output drives 100 fF. The 100 kHz input has 1 ns edges. The high window spans 4.9–5.9 µs and the low window spans 8.9–9.9 µs. Both outputs must meet their levels throughout both windows. High is at least 90% of the point's VDDH. Low is strictly below 0.20 V. Static supply current is the larger magnitude of the two time-weighted window means for the driven DUT.
+
+The fail-safe bench uses three copies with VDDL grounded. One input toggles at 100 kHz, one floats, and one remains at 1.98 V. Each copy sees the 1 ns step and the 1 µs, 1 ms and 10 ms ramps. FS.1 takes the largest peak among the three copies. FS.2 takes the largest absolute branch current at the 1.98 V input. After each transient the deck solves a DC operating point with the supply at its final value and prints the terminal nodes in the raw log. The SOA checks include these operating points.
+
+A written run stores an append-only Markdown record in the experiment's `records/` directory. Under `corners/<record-id>/`, each point has a composed deck, simulator log and JSON measurements. The deck inlines the simulated DUT. The record names the library and its hash, section, SOURCES revision, seed applicability and DUT hash.
+
+## Batch matrix
+
+The component driver takes no selection flag for P45. Use `--cross-pairs` on the powered bench for the two independent supply pairs. Submit these jobs from a batch-capable host. For example, with `submit` pointing to the fleet's `infra/aws/repo-script-submit.py`, the powered matrix runs with
+
+```sh
+python3 "$submit" --source-dir . --commit "$(git rev-parse HEAD)" \
+  --script sim/level_shifter/run.sh --shard "level_shifter" \
+  --output sim/level_shifter/records --output sim/level_shifter/corners \
+  --output sim/level_shifter/netlist-snapshots \
+  --image-profile sim --needs tool:ngspice --needs pdk:sky130A \
+  --issue 4 --wait-for-capacity 600
+```
+
+Use the same outputs for a separate `level_shifter --cross-pairs` shard. For the fail-safe matrix, use the `level_shifter_failsafe` shard and replace the experiment name in all three output paths. A process slice can use `--corners ss --subset-reason 'P45 process shard'`. Collect the new record, its snapshots and its evidence directory together.

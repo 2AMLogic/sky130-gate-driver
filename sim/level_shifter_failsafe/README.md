@@ -1,0 +1,1 @@
+Run `sim/level_shifter/run.sh level_shifter_failsafe --nominal` from the repository root. The [component bench guide](../level_shifter/README.md) gives the NC-1 stimuli, the known-bad control and the batch commands.
