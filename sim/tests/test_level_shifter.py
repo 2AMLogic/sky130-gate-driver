@@ -69,7 +69,7 @@ class ComponentTests(unittest.TestCase):
             self.assertEqual(ls.mean_current([0, 2, 8], [-4, 0, 0]), 0.5)
 
     def test_disposable_and_written_runs_grade_the_same_failed_limit(self):
-        def simulated(tb, pdk, point, work, *, log_dir, extra_subckts):
+        def simulated(tb, pdk, point, work, *, num_threads, log_dir, extra_subckts):
             work.mkdir()
             log = (log_dir or work) / "nominal.log"
             log.write_text("successful simulation")

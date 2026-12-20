@@ -284,7 +284,13 @@ def run(
             point_dir = work / point.corner_id
             deck_tb, exports = exporting(point_tb, groups, point_dir)
             result = run_point(
-                deck_tb, pdk, point, point_dir, log_dir=bundle, extra_subckts=lambda _: [dut_text]
+                deck_tb,
+                pdk,
+                point,
+                point_dir,
+                num_threads=1,
+                log_dir=bundle,
+                extra_subckts=lambda _: [dut_text],
             )
             if result.status == "ok":
                 try:
