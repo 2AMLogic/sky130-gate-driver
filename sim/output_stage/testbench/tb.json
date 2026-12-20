@@ -34,14 +34,24 @@
     "t_pd_mismatch_s": "0",
     "t_r_s": "0",
     "t_f_s": "0",
+    "out_high_v": "0",
+    "out_low_v": "0",
+    "en_t_pd_s": "0",
+    "en_t_pd_lh_s": "0",
+    "en_t_pd_hl_s": "0",
+    "en_t_pd_mismatch_s": "0",
+    "en_t_r_s": "0",
+    "en_t_f_s": "0",
+    "en_out_high_v": "0",
+    "en_out_low_v": "0",
     "t_dt_min_s": "0",
     "gate_overlap_count": "0",
     "q_st_lh_c": "0",
     "q_st_hl_c": "0",
-    "q_rise_frac": "0",
-    "q_fall_frac": "0",
-    "out_high_v": "0",
-    "out_low_v": "0",
+    "q_rise_frac_min": "0",
+    "q_rise_frac_max": "0",
+    "q_fall_frac_min": "0",
+    "q_fall_frac_max": "0",
     "out_peak_en0_v": "0",
     "hold_low_violations": "0",
     "soa_violations": "0",
@@ -80,23 +90,13 @@
       "max": 2.5e-10,
       "description": "ST.1: shoot-through charge per falling OUT edge <= 0.25 nC"
     },
-    "q_rise_frac": {
-      "min": 0.98,
-      "max": 1.02,
-      "description": "Current-probe polarity proof: charge through the pull-up over a rising edge equals C_LOAD * VDDH within 2 %"
-    },
-    "q_fall_frac": {
-      "min": 0.98,
-      "max": 1.02,
-      "description": "Current-probe polarity proof: charge through the pull-down over a falling edge equals C_LOAD * VDDH within 2 %"
-    },
     "out_high_v": {
       "min": 4.05,
-      "description": "OUT high level with EN high >= 0.9 * lowest VDDH (4.50 V)"
+      "description": "XDRV (data path): OUT high level with EN high >= 0.9 * lowest VDDH (4.50 V)"
     },
     "out_low_v": {
       "max": 0.2,
-      "description": "OUT low level < 0.2 V"
+      "description": "XDRV (data path): OUT low level < 0.2 V"
     },
     "out_peak_en0_v": {
       "max": 0.2,
@@ -113,6 +113,30 @@
     "soa_rail_violations": {
       "max": 0,
       "description": "SOA.3: no VDDH-domain node above VDDH + 0.20 V nor below -0.20 V"
+    },
+    "q_rise_frac_min": {
+      "min": 0.98,
+      "description": "Minimum pull-up charge / (C_LOAD * VDDH) across all rising edges (2 % tolerance)"
+    },
+    "q_rise_frac_max": {
+      "max": 1.02,
+      "description": "Maximum pull-up charge / (C_LOAD * VDDH) across all rising edges (2 % tolerance)"
+    },
+    "q_fall_frac_min": {
+      "min": 0.98,
+      "description": "Minimum pull-down charge / (C_LOAD * VDDH) across all falling edges (2 % tolerance)"
+    },
+    "q_fall_frac_max": {
+      "max": 1.02,
+      "description": "Maximum pull-down charge / (C_LOAD * VDDH) across all falling edges (2 % tolerance)"
+    },
+    "en_out_high_v": {
+      "min": 4.05,
+      "description": "XENR (enable path): OUT high level with EN high >= 0.9 * lowest VDDH (4.50 V)"
+    },
+    "en_out_low_v": {
+      "max": 0.2,
+      "description": "XENR (enable path): OUT low level < 0.2 V"
     }
   },
   "evidence": {
@@ -122,7 +146,8 @@
       "Stimulus": "IN (XDRV) and EN (XENR) 100 kHz, 50 % duty, 1 ns edges; XENT: EN at 0 V with IN toggling; every OUT loaded with an ideal 1.0 nF (DRV.1)",
       "Dead time": "DT.1 read at 50 % of VDDH on the pull-down (GN) and pull-up (GP) gate drives of XDRV by harness.output_stage.gate_dead_time",
       "Shoot-through": "ST.1 per edge by gate_driver.shoot_through_charge on the output devices' drain currents, window from 2 ns before the input edge to 10 ns after OUT settles",
-      "SOA limits": "sky130_fd_pr__*_g5v0d10v5: VGS, VGD, VBS 5.5 V, VDS 11.0 V (SOA.1); every DUT node within VDDH +/- 0.20 V (SOA.3)"
+      "SOA limits": "sky130_fd_pr__*_g5v0d10v5: VGS, VGD, VBS 5.5 V, VDS 11.0 V (SOA.1); every DUT node within VDDH +/- 0.20 V (SOA.3)",
+      "Timing and output levels": "TIM.1–4 and out_high_v / out_low_v use the XDRV data path. The en_ measurements use XENR with IN held high. Charge extrema include every edge from both instances."
     },
     "notes": [
       "Every measure entry is the literal 0: the derived values are computed by sim/harness/output_stage.py from the wrdata traces the retained deck exports after its analysis, and merged under these names before the limits are evaluated.",

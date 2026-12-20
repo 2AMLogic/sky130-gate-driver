@@ -32,14 +32,16 @@
     "t_pd_mismatch_s": "0",
     "t_r_s": "0",
     "t_f_s": "0",
+    "out_high_v": "0",
+    "out_low_v": "0",
     "t_dt_min_s": "0",
     "gate_overlap_count": "0",
     "q_st_lh_c": "0",
     "q_st_hl_c": "0",
-    "q_rise_frac": "0",
-    "q_fall_frac": "0",
-    "out_high_v": "0",
-    "out_low_v": "0",
+    "q_rise_frac_min": "0",
+    "q_rise_frac_max": "0",
+    "q_fall_frac_min": "0",
+    "q_fall_frac_max": "0",
     "soa_violations": "0",
     "soa_rail_violations": "0"
   },
@@ -79,6 +81,22 @@
     "soa_rail_violations": {
       "max": 0,
       "description": "SOA.3: no VDDH-domain node above VDDH + 0.20 V nor below -0.20 V"
+    },
+    "q_rise_frac_min": {
+      "min": 0.98,
+      "description": "Minimum pull-up charge / (C_LOAD * VDDH) across all rising edges (2 % tolerance)"
+    },
+    "q_rise_frac_max": {
+      "max": 1.02,
+      "description": "Maximum pull-up charge / (C_LOAD * VDDH) across all rising edges (2 % tolerance)"
+    },
+    "q_fall_frac_min": {
+      "min": 0.98,
+      "description": "Minimum pull-down charge / (C_LOAD * VDDH) across all falling edges (2 % tolerance)"
+    },
+    "q_fall_frac_max": {
+      "max": 1.02,
+      "description": "Maximum pull-down charge / (C_LOAD * VDDH) across all falling edges (2 % tolerance)"
     }
   },
   "evidence": {

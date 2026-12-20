@@ -8,10 +8,16 @@ manifest is loaded through the generic validator.
 
 from __future__ import annotations
 
+import datetime
+import io
 import re
+import shutil
 import sys
+import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SIM_DIR = REPO_ROOT / "sim"
@@ -21,6 +27,7 @@ if str(SIM_DIR) not in sys.path:
 from harness import corners as corners_mod  # noqa: E402
 from harness import gate_driver as gd  # noqa: E402
 from harness import output_stage as ost  # noqa: E402
+from harness.pdk import Pdk  # noqa: E402
 from harness import report as report_mod  # noqa: E402
 from harness import runner as runner_mod  # noqa: E402
 from harness import testbench as tb_mod  # noqa: E402
@@ -72,21 +79,21 @@ class GateDeadTime(unittest.TestCase):
         self.assertEqual(len(transitions), 2)
         first, second = transitions
         self.assertEqual((first.off_gate, first.on_gate, first.direction), ("gn", "gp", "fall"))
-        self.assertAlmostEqual(first.t_off, 10.5e-9)
-        self.assertAlmostEqual(first.t_on, 14.5e-9)
-        self.assertAlmostEqual(first.t_dt, 4.0e-9)
+        self.assertAlmostEqual(first.t_off * 1e9, 10.5)
+        self.assertAlmostEqual(first.t_on * 1e9, 14.5)
+        self.assertAlmostEqual(first.t_dt * 1e9, 4.0)
         self.assertFalse(first.overlaps)
         self.assertEqual((second.off_gate, second.on_gate, second.direction), ("gp", "gn", "rise"))
-        self.assertAlmostEqual(second.t_off, 50.5e-9)
-        self.assertAlmostEqual(second.t_on, 53.5e-9)
-        self.assertAlmostEqual(second.t_dt, 3.0e-9)
+        self.assertAlmostEqual(second.t_off * 1e9, 50.5)
+        self.assertAlmostEqual(second.t_on * 1e9, 53.5)
+        self.assertAlmostEqual(second.t_dt * 1e9, 3.0)
 
     def test_levels_follow_the_supplied_rail(self):
         t, gn, gp = gate_traces([("gn", 10e-9, 11e-9), ("gp", 14e-9, 15e-9)])
         gn = [v * 1.1 for v in gn]
         gp = [v * 1.1 for v in gp]
         transitions = ost.gate_dead_time(t, gn, gp, vddh=5.5)
-        self.assertAlmostEqual(transitions[0].t_dt, 4.0e-9)
+        self.assertAlmostEqual(transitions[0].t_dt * 1e9, 4.0)
 
     def test_make_before_break_is_a_negative_dead_time(self):
         t = [k * 1e-11 for k in range(0, 8001)]
@@ -96,14 +103,14 @@ class GateDeadTime(unittest.TestCase):
         self.assertEqual(len(transitions), 1)
         first = transitions[0]
         self.assertEqual((first.off_gate, first.on_gate, first.direction), ("gp", "gn", "rise"))
-        self.assertAlmostEqual(first.t_dt, -3.0e-9)
+        self.assertAlmostEqual(first.t_dt * 1e9, -3.0)
         self.assertTrue(first.overlaps)
 
     def test_zero_dead_time_is_reported_as_zero(self):
         t = [k * 1e-11 for k in range(0, 8001)]
         gn = ramp(t, 50e-9, 51e-9, 0.0, 5.0)
         gp = ramp(t, 50e-9, 51e-9, 0.0, 5.0)
-        self.assertAlmostEqual(ost.gate_dead_time(t, gn, gp, vddh=5.0)[0].t_dt, 0.0)
+        self.assertEqual(ost.gate_dead_time(t, gn, gp, vddh=5.0)[0].t_dt, 0.0)
 
     def test_unpaired_crossings_are_refused(self):
         t, gn, gp = gate_traces([("gn", 10e-9, 11e-9), ("gp", 14e-9, 15e-9),
@@ -131,26 +138,26 @@ class EdgeCharge(unittest.TestCase):
         self.t = [k * 1e-10 for k in range(0, 1001)]  # 0 .. 100 ns
 
     def test_load_charge_and_no_shoot_through(self):
-        i_up = [1.0 if 20e-9 <= x <= 25e-9 else 0.0 for x in self.t]
+        i_up = [float(200 <= k < 250) for k in range(len(self.t))]
         edge = gd.Edge("lh", 10e-9, 22.5e-9, 20e-9, 25e-9)
         q_st, q_load = ost.edge_charge(self.t, edge, i_up, [0.0] * len(self.t))
-        self.assertAlmostEqual(q_st, 0.0)
-        self.assertAlmostEqual(q_load, 5e-9)
+        self.assertEqual(q_st, 0.0)
+        self.assertAlmostEqual(q_load * 1e12, 5000.0)
         self.assertAlmostEqual(q_load / (ost.LOAD_F * 5.0), 1.0)
 
     def test_simultaneous_conduction_is_shoot_through(self):
-        i_up = [1.0 if 20e-9 <= x <= 25e-9 else 0.0 for x in self.t]
-        i_down = [0.5 if 21e-9 <= x <= 22e-9 else 0.0 for x in self.t]
+        i_up = [float(200 <= k < 250) for k in range(len(self.t))]
+        i_down = [0.5 if 210 <= k < 220 else 0.0 for k in range(len(self.t))]
         edge = gd.Edge("lh", 10e-9, 22.5e-9, 20e-9, 25e-9)
         q_st, _ = ost.edge_charge(self.t, edge, i_up, i_down)
-        self.assertAlmostEqual(q_st, 0.5e-9)
+        self.assertAlmostEqual(q_st * 1e12, 500.0)
 
     def test_falling_edge_reads_the_pull_down(self):
-        i_down = [2.0 if 20e-9 <= x <= 22.5e-9 else 0.0 for x in self.t]
+        i_down = [2.0 if 200 <= k < 225 else 0.0 for k in range(len(self.t))]
         edge = gd.Edge("hl", 10e-9, 21e-9, 20e-9, 22.5e-9)
         q_st, q_load = ost.edge_charge(self.t, edge, [0.0] * len(self.t), i_down)
-        self.assertAlmostEqual(q_st, 0.0)
-        self.assertAlmostEqual(q_load, 5e-9)
+        self.assertEqual(q_st, 0.0)
+        self.assertAlmostEqual(q_load * 1e12, 5000.0)
 
     def test_window_is_clamped_to_the_trace(self):
         edge = gd.Edge("lh", 95e-9, 97e-9, 96e-9, 99e-9)
@@ -208,6 +215,15 @@ class DeviceTable(unittest.TestCase):
 
 
 class Export(unittest.TestCase):
+    def test_malformed_nonblank_rows_are_rejected_at_the_source_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "0.dat"
+            for bad in ("1e-9 6", "1e-9 6 5 0", "1e-9 6 invalid", "1e-9 nan 5", "inf 6 5"):
+                with self.subTest(row=bad):
+                    path.write_text(f"time v(out) v(vddh)\n0 0 5\n\n{bad}\n2e-9 0 5\n")
+                    with self.assertRaisesRegex(ost.BenchError, r"0\.dat:4:"):
+                        ost.read_wrdata(path)
+
     def test_let_vectors(self):
         self.assertEqual(ost.let_vectors(("tran 1n 2n", "let a = 1", "let b_c = a + 1", "print x")), ["a", "b_c"])
 
@@ -264,6 +280,7 @@ class Manifests(unittest.TestCase):
         point = corners_mod.PvtPoint(corner=corners_mod.CORNERS["tt"], temp_c=27.0, vdd=5.0)
         results = [runner_mod.PointResult(point=point, status="ok", measurements={
             "t_dt_min_s": -0.4e-9, "gate_overlap_count": 1.0, "q_st_hl_c": 0.6e-9, "q_st_lh_c": 0.0,
+            "q_rise_frac_min": 1.0, "q_rise_frac_max": 1.0, "q_fall_frac_min": 1.0, "q_fall_frac_max": 1.0,
             "t_pd_s": 9e-9, "t_r_s": 9e-9, "t_f_s": 8e-9, "soa_violations": 0.0, "soa_rail_violations": 0.0,
         })]
         names = list(checks)
@@ -271,6 +288,96 @@ class Manifests(unittest.TestCase):
         failures = report_mod.evaluate_checks(checks, results, summary, {})
         self.assertEqual(sorted({f["measurement"] for f in failures}),
                          ["gate_overlap_count", "q_st_hl_c", "t_dt_min_s"])
+
+
+class ComponentBench(unittest.TestCase):
+    def test_same_second_runs_keep_their_traces_and_apply_limits_in_both_modes(self):
+        slug = "output_stage_forced"
+        paths = []
+        passing = {"i_peak_source_a": 0.6, "i_peak_sink_a": 0.6, "r_on_pullup_ohm": 4.5,
+                   "r_on_pulldown_ohm": 4.4, "soa_violations": 0.0, "soa_rail_violations": 0.0}
+
+        def simulate(deck_tb, pdk, point, workdir, **kwargs):
+            self.assertEqual((point.corner.name, point.temp_c, point.vdd), ("tt", 27, 5.0))
+            path = Path(deck_tb.analyses[-1].split()[1])
+            self.assertEqual(path, workdir / "traces" / "0.dat")
+            paths.append(path)
+            path.write_text(str(len(paths)))
+            return runner_mod.PointResult(point, status="ok")
+
+        instant = datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shutil.copytree(SIM_DIR / slug / "testbench", root / slug / "testbench")
+            (root / "model.lib").touch()
+            pdk = Pdk("fixture", root, "fixture", "test", "model.lib")
+            with (
+                patch.object(ost, "SIM_DIR", root),
+                patch.object(ost, "find_pdk", return_value=pdk),
+                patch.object(ost, "ngspice_version", return_value="ngspice-47"),
+                patch.object(ost, "run_point", side_effect=simulate),
+                patch.object(ost, "evaluate") as evaluate,
+                patch.object(datetime, "datetime", wraps=datetime.datetime) as clock,
+                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as errors,
+            ):
+                clock.now.return_value = instant
+                for write in (False, True):
+                    for violations in (0, 1):
+                        evaluate.return_value = {**passing, "soa_violations": float(violations)}
+                        self.assertEqual(ost.run(slug, write=write, subset_reason="fixture"), violations)
+                    if not write:
+                        self.assertFalse((root / slug / "corners").exists())
+                        self.assertFalse((root / slug / "records").exists())
+            self.assertEqual(errors.getvalue().count("FAIL: soa_violations"), 2)
+            self.assertEqual([path.read_text() for path in paths], ["1", "2", "3", "4"])
+            self.assertEqual(len(list((root / slug / "records").glob("*.md"))), 2)
+
+    def test_multipoint_requests_stop_before_preflight_or_reservation(self):
+        for axes in ({"corners": "mos"}, {"temps": "-40,27"}, {"supplies": "5,5.5"}):
+            with self.subTest(axes=axes), patch.object(ost, "find_pdk") as pdk, \
+                    patch.object(report_mod, "reserve_record_id") as reserve:
+                self.assertEqual(ost.run("output_stage", subset_reason="grid test", **axes), 2)
+                pdk.assert_not_called()
+                reserve.assert_not_called()
+
+    def test_data_and_enable_paths_and_both_charge_tails(self):
+        # Each path switches once in each direction. The ideal 5 nC edges
+        # carry 1 A for 5 ns. Plant one excess and one deficit on each path.
+        slug = "output_stage"
+        tb = tb_mod.load(SIM_DIR / slug)
+        nodes = ost.node_names(slug)
+        currents = ost.let_vectors(tb.analyses)
+        with tempfile.TemporaryDirectory() as tmp:
+            trace_dir = Path(tmp)
+            with (trace_dir / "0.dat").open("w") as f:
+                print("time", *(f"v({node})" for node in nodes), *currents, file=f)
+                for ns in range(101):
+                    samples = dict.fromkeys(nodes, 0.0)
+                    samples.update({
+                        "vddh": 5.0, "indrv": 5.0 * (20 <= ns < 70), "enenr": 5.0 * (20 <= ns < 70),
+                        "outdrv": 5.0 * (24 <= ns < 75), "outenr": 5.1 if 28 <= ns < 83 else -0.1,
+                        "xdrv.gn": 0.0 if 20 <= ns < 74 else 5.0, "xdrv.gp": 0.0 if 23 <= ns < 71 else 5.0,
+                        "ip_xdrv": 1.10 * (24 <= ns < 29), "in_xdrv": 0.95 * (75 <= ns < 80),
+                        "ip_xenr": 0.90 * (28 <= ns < 33), "in_xenr": 1.05 * (83 <= ns < 88),
+                    })
+                    print(ns * 1e-9, *(samples[name] for name in nodes + currents), file=f)
+            measured = ost.evaluate(slug, trace_dir, 5.0)
+
+        self.assertEqual(set(measured), set(tb.measure))
+        self.assertAlmostEqual(measured["t_pd_s"] * 1e9, 5.0)
+        self.assertAlmostEqual(measured["t_pd_mismatch_s"] * 1e9, 1.0)
+        self.assertAlmostEqual(measured["en_t_pd_s"] * 1e9, 13.0)
+        self.assertAlmostEqual(measured["en_t_pd_mismatch_s"] * 1e9, 5.0)
+        self.assertEqual((measured["out_low_v"], measured["out_high_v"]), (0.0, 5.0))
+        self.assertEqual((measured["en_out_low_v"], measured["en_out_high_v"]), (-0.1, 5.1))
+        tails = {"q_rise_frac_min": 0.90, "q_rise_frac_max": 1.10,
+                 "q_fall_frac_min": 0.95, "q_fall_frac_max": 1.05}
+        for name, expected in tails.items():
+            self.assertAlmostEqual(measured[name], expected)
+        point = corners_mod.PvtPoint(corners_mod.CORNERS["tt"], 27.0, 5.0)
+        result = runner_mod.PointResult(point=point, status="ok", measurements=measured)
+        failures = report_mod.analyze_results(tb, [point], [result])["failures"]
+        self.assertEqual({failure["measurement"] for failure in failures}, set(tails))
 
 
 if __name__ == "__main__":

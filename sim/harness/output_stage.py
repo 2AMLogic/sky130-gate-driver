@@ -37,10 +37,11 @@ import math
 import sys
 from pathlib import Path
 
+from . import cli
 from . import gate_driver as gd
 from . import report as report_mod
 from . import toolchain as toolchain_mod
-from .corners import build_grid, parse_corner_list, resolve_corners, select_corner_names, supply_points
+from .corners import build_grid, parse_corner_list, resolve_corners
 from .pdk import find_pdk
 from .runner import NgspiceMissing, ngspice_version, run_point
 from .testbench import freeze, load
@@ -263,22 +264,30 @@ def read_wrdata(path: Path) -> tuple[list[float], dict[str, list[float]]]:
     wr_vecnames``). A ``v(node)`` column becomes key ``node``; any other column
     keeps its vector name."""
     lines = path.read_text().splitlines()
-    if len(lines) < 3:
-        raise BenchError(f"{path.name}: fewer than two samples")
-    names = [name[2:-1] if name.startswith("v(") else name for name in lines[0].split()[1:]]
+    header = lines[0].split() if lines else []
+    if len(header) < 2 or header[0] != "time":
+        raise BenchError(f"{path.name}:1: expected a time column and at least one vector")
+    names = [name[2:-1] if name.startswith("v(") and name.endswith(")") else name for name in header[1:]]
+    if len(set(names)) != len(names):
+        raise BenchError(f"{path.name}:1: duplicate vector name")
     columns: list[list[float]] = [[] for _ in range(len(names) + 1)]
-    for raw in lines[1:]:
+    for line_number, raw in enumerate(lines[1:], start=2):
         fields = raw.split()
-        if len(fields) != len(names) + 1:
+        if not fields:
             continue
-        for index, field in enumerate(fields):
-            columns[index].append(float(field))
+        if len(fields) != len(header):
+            raise BenchError(f"{path.name}:{line_number}: expected {len(header)} fields, got {len(fields)}")
+        for column, name, field in zip(columns, header, fields):
+            try:
+                value = float(field)
+            except ValueError as exc:
+                raise BenchError(f"{path.name}:{line_number}: invalid {name} sample {field!r}") from exc
+            if not math.isfinite(value):
+                raise BenchError(f"{path.name}:{line_number}: non-finite {name} sample {field!r}")
+            column.append(value)
     if len(columns[0]) < 2:
         raise BenchError(f"{path.name}: fewer than two samples")
     traces = {name: columns[index + 1] for index, name in enumerate(names)}
-    for name, values in traces.items():
-        if any(not math.isfinite(value) for value in values):
-            raise BenchError(f"{path.name}: vector {name} has a non-finite sample")
     return columns[0], traces
 
 
@@ -332,10 +341,9 @@ def edge_charge(
 
     The window runs from just before the input edge to well after OUT has
     settled. The first value is ST.1 through :func:`~gate_driver.shoot_through_charge`;
-    the second is the charge through the pull that should conduct, which must
-    equal ``C_LOAD * VDDH`` -- the proof that the two current probes are read
-    with the sign and the scale the shoot-through integral assumes (a reversed
-    probe would make every overlap read as zero).
+    the second is the charge through the conducting pull. The bench compares
+    it with ``C_LOAD * VDDH`` to check the probe polarity and scale. During
+    overlap the conducting pull can carry additional shoot-through current.
     """
     t_start, t_stop = max(times[0], edge.t_in - 2e-9), min(times[-1], edge.t_stop + 10e-9)
     tc, window = gd.crop(times, {"up": i_pullup, "down": i_pulldown}, t_start, t_stop)
@@ -372,25 +380,22 @@ def evaluate(slug: str, traces_dir: Path, vddh: float) -> dict[str, float]:
     )
     out["t_dt_min_s"] = min(tr.t_dt for tr in transitions)
     out["gate_overlap_count"] = float(sum(tr.overlaps for tr in transitions))
-    out.update(t_pd_lh_s=0.0, t_pd_hl_s=0.0, t_r_s=0.0, t_f_s=0.0, t_pd_s=0.0, t_pd_mismatch_s=0.0)
-    out.update(q_st_lh_c=0.0, q_st_hl_c=0.0, q_rise_frac=1.0, q_fall_frac=1.0)
+    charges = {"lh": [], "hl": []}
     for instance, in_node, out_node, i_up, i_down in TIMED[slug]:
         timing = gd.timing(t, traces[in_node], traces[out_node], vddl=vddh, vddh=vddh)
         summary = timing.summary()
-        for name, value in summary.items():
-            out[name] = max(out[name], value)
-        out["t_pd_mismatch_s"] = max(
-            out["t_pd_mismatch_s"], abs(summary["t_pd_lh_s"] - summary["t_pd_hl_s"])
-        )
-        charges = {"lh": [], "hl": []}
+        summary["t_pd_mismatch_s"] = abs(summary["t_pd_lh_s"] - summary["t_pd_hl_s"])
+        summary["out_high_v"] = max(traces[out_node])
+        summary["out_low_v"] = min(traces[out_node])
+        prefix = "en_" if instance == "xenr" else ""
+        out.update({prefix + name: value for name, value in summary.items()})
         for tag, edges in (("lh", timing.lh), ("hl", timing.hl)):
-            charges[tag] = [edge_charge(t, edge, traces[i_up], traces[i_down]) for edge in edges]
-        out["q_st_lh_c"] = max(out["q_st_lh_c"], max(q for q, _ in charges["lh"]))
-        out["q_st_hl_c"] = max(out["q_st_hl_c"], max(q for q, _ in charges["hl"]))
-        out["q_rise_frac"] = min(out["q_rise_frac"], min(q for _, q in charges["lh"]) / (LOAD_F * vddh))
-        out["q_fall_frac"] = min(out["q_fall_frac"], min(q for _, q in charges["hl"]) / (LOAD_F * vddh))
-        out["out_high_v"] = max(traces[out_node])
-        out["out_low_v"] = min(traces[out_node])
+            charges[tag].extend(edge_charge(t, edge, traces[i_up], traces[i_down]) for edge in edges)
+    for tag, direction in (("lh", "rise"), ("hl", "fall")):
+        out[f"q_st_{tag}_c"] = max(q_st for q_st, _ in charges[tag])
+        fractions = [q_pull / (LOAD_F * vddh) for _, q_pull in charges[tag]]
+        out[f"q_{direction}_frac_min"] = min(fractions)
+        out[f"q_{direction}_frac_max"] = max(fractions)
     if slug == "output_stage":
         out["out_peak_en0_v"] = max(traces["outent"])
         out["hold_low_violations"] = float(
@@ -399,9 +404,9 @@ def evaluate(slug: str, traces_dir: Path, vddh: float) -> dict[str, float]:
     return out
 
 
-def _levels(text: str | None, default: tuple[float, ...]) -> list[float]:
-    if not text:
-        return list(default)
+def _levels(text: str | None, default: float) -> list[float]:
+    if text is None:
+        return [default]
     try:
         return [float(part) for part in text.split(",")]
     except ValueError as exc:
@@ -417,10 +422,17 @@ def run(
     subset_reason: str = "",
     supersedes: str = "",
 ) -> int:
-    """Run one output-stage experiment over its grid; record it when ``write``."""
+    """Run a single local point (N0 by default), recording it when ``write``."""
     tb = load(SIM_DIR / slug)
-    names = parse_corner_list(corners) if corners else None
-    selected = resolve_corners(select_corner_names(names, tb.corners))
+    selected = resolve_corners(parse_corner_list("tt" if corners is None else corners))
+    temperatures = _levels(temps, 27.0)
+    voltages = _levels(supplies, tb.nominal_supply_v)
+    if len(selected) != 1 or len(temperatures) != 1 or len(voltages) != 1:
+        print("error: local component benches take one PVT point; submit grids with "
+              "klt sim --wait-for-capacity 600", file=sys.stderr)
+        return 2
+    points = build_grid(selected, temperatures, voltages)
+    point = points[0]
     pdk = find_pdk(SIM_DIR)
     ngspice = ngspice_version()
     pins = toolchain_mod.load_pins(SIM_DIR)
@@ -428,10 +440,6 @@ def run(
     if drifts:
         print(toolchain_mod.format_drifts(drifts), file=sys.stderr)
         return 3
-    points = build_grid(
-        selected, _levels(temps, tb.temperatures_c),
-        _levels(supplies, supply_points(tb.nominal_supply_v, tb.supply_tolerance)),
-    )
     subset_reason, supersedes = subset_reason.strip(), supersedes.strip()
     if write:
         if not report_mod.matrix_conformance(tb, points)["full"] and not subset_reason:
@@ -443,38 +451,37 @@ def run(
             return 2
     started = _dt.datetime.now(_dt.timezone.utc)
     git = report_mod.git_provenance(REPO_ROOT)
+    workdir = cli._allocate_workspace(tb.experiment_dir / "_build", "run" if write else "nowrite")
+    if workdir is None:
+        return 1
     bundle = None
     if write:
         record_id, bundle = report_mod.reserve_record_id(REPO_ROOT, tb.experiment_dir, started, git)
-    workdir = tb.experiment_dir / "_build" / started.strftime("run-%Y%m%dT%H%M%S")
     traces = workdir / "traces"
-    workdir.mkdir(parents=True, exist_ok=True)
+    traces.mkdir()
     freeze(tb, bundle / "frozen" if bundle else workdir / "frozen")
     deck_tb, exports = exporting(tb, traces)
-    results = []
-    for point in points:
-        traces.mkdir(exist_ok=True)
-        for stale in traces.glob("*.dat"):
-            stale.unlink()
-        result = run_point(
-            deck_tb, pdk, point, workdir, log_dir=bundle, extra_subckts=dut_lines, num_threads=1
-        )
-        if result.status == "ok" and len(list(traces.glob("*.dat"))) != exports:
-            result.status, result.message = "failed", "a trace export is missing"
-        if result.status == "ok":
-            try:
-                derived = evaluate(slug, traces, point.vdd)
-                if not all(math.isfinite(value) for value in derived.values()):
-                    raise BenchError("nonfinite derived measurement")
-                result.measurements.update(derived)
-            except (BenchError, gd.TraceError, OSError, KeyError) as exc:
-                result.status, result.message = "failed", f"trace check failed: {exc}"
-        results.append(result)
-        print(result.point.corner_id, result.status, result.message)
+    result = run_point(
+        deck_tb, pdk, point, workdir, log_dir=bundle, extra_subckts=dut_lines, num_threads=1
+    )
+    if result.status == "ok" and len(list(traces.glob("*.dat"))) != exports:
+        result.status, result.message = "failed", "a trace export is missing"
+    if result.status == "ok":
+        try:
+            derived = evaluate(slug, traces, point.vdd)
+            if not all(math.isfinite(value) for value in derived.values()):
+                raise BenchError("nonfinite derived measurement")
+            result.measurements.update(derived)
+        except (BenchError, gd.TraceError, OSError, KeyError) as exc:
+            result.status, result.message = "failed", f"trace check failed: {exc}"
+    results = [result]
+    print(point.corner_id, result.status, result.message)
     if not write:
-        for result in results:
-            print(result.point.corner_id, {k: v for k, v in result.measurements.items()})
-        return 0 if all(r.status == "ok" for r in results) else 1
+        print(point.corner_id, result.measurements)
+        analysis = report_mod.analyze_results(tb, points, results)
+        cli._print_diagnostics(analysis["n_ok"], len(results), analysis["failures"], analysis["reconciliation"])
+        ok = result.status == "ok" and analysis["reconciliation"]["complete"] and not analysis["failures"]
+        return 0 if ok else 1
     extra = {
         **tb.evidence.extra,
         "DUT sha256": dut_sha256(),
@@ -506,9 +513,9 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     p_run = sub.add_parser("run", help="run one output-stage experiment")
     p_run.add_argument("experiment", choices=sorted(INSTANCES))
-    p_run.add_argument("--corners", default=None)
-    p_run.add_argument("--temps", default=None, help="comma-separated temperatures (default: manifest)")
-    p_run.add_argument("--supplies", default=None, help="comma-separated VDDH levels (default: manifest)")
+    p_run.add_argument("--corners", help="one process corner (default: tt)")
+    p_run.add_argument("--temps", help="one temperature in degrees C (default: 27)")
+    p_run.add_argument("--supplies", help="one VDDH in volts (default: nominal)")
     p_run.add_argument("--no-write", action="store_true")
     p_run.add_argument("--subset-reason", default="")
     p_run.add_argument("--supersedes", default="")

@@ -42,10 +42,12 @@ validates the shape of the pin; it installs nothing.
 Running the harness itself (`python3 -m harness.cli ...` from `sim/`) needs a
 PDK; see `harness/README.md`.
 
-An output-stage bench runs from `sim/` with
-`python3 -m harness.output_stage run <experiment> --corners tt --temps 27 --supplies 5.0 --subset-reason "..."`;
-its derived measurements are computed from exported traces, which `harness.cli run`
-cannot read.
+From `sim/`, run `python3 -m harness.output_stage run output_stage --no-write`
+to check the N0 point (tt, 27 °C, 5.00 V). To record the same run, replace
+`--no-write` with `--subset-reason "N0 component characterization"`.
+`--corners`, `--temps` and `--supplies` each accept one local override.
+Submit multi-point grids with `klt sim --wait-for-capacity 600`. Both local
+modes evaluate the manifest limits and exit with status 1 for a failed check.
 
 ## Waveform input contract
 
