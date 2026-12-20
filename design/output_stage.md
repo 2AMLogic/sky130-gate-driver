@@ -101,11 +101,11 @@ Each record names the library file, its SHA-256, the corner section and the
 
 | Row | Target at N0 | Measured | Record |
 |---|---|---|---|
-| TIM.1 `t_pd`, worst data edge | <= 25 ns | 11.906 ns (`LH` 8.424, `HL` 11.906) | [N0 timing record](../sim/output_stage/records/20261220-073307-8b867f3.md) |
+| TIM.1 `t_pd`, worst data edge | <= 25 ns | 11.906 ns (`LH` 8.424, `HL` 11.906) | [N0 timing record](../sim/output_stage/records/20261220-084914-385f0fa.md) |
 | TIM.2 `t_r` into 1.0 nF | <= 20 ns | 9.02 ns | same |
 | TIM.3 `t_f` into 1.0 nF | <= 20 ns | 8.03 ns | same |
 | TIM.4 data delay mismatch | <= 5 ns | 3.482 ns | same |
-| DT.1 dead time, worst edge | >= 2 ns | 3.37 ns, no overlap | same |
+| DT.1 minimum dead time across data and enable edges | >= 2 ns | 3.37 ns, no overlap | same |
 | ST.1 `Q_ST`, maximum per direction | <= 0.25 nC | 0.00320 pC (`HL`), 0.0000156 pC (`LH`) | same |
 | Hold-low, `OUT` peak with `EN` at 0 V | < 0.2 V | 9e-9 V (`IN` high and toggling) | same |
 | SOA.1, SOA.3 at N0 | 0 violations | 0, 0 | same |
