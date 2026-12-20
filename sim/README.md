@@ -5,9 +5,8 @@ sim-harness-core scaffold (see `harness/README.md`) plus `gate_driver.py`, the
 block's measurement layer on top of it; `tests/` is the hermetic suite that
 proves those measurements read a waveform correctly.
 
-Nothing here is a DUT result yet. No schematic exists (issue #3), so no sim
-record has been written and no number below is evidence. What exists is the
-measurement machinery and the proof that it is right: an extractor that
+Output-stage component records are listed below. The measurement machinery
+comes with a proof that it is right: an extractor that
 mis-reads a trace would turn every later record into a confident wrong number,
 so the extractors are proven first, on synthetic waveforms with analytically
 known answers.
@@ -17,6 +16,8 @@ known answers.
 | `harness/` | Generic sim-harness-core: PDK discovery, the five-corner sweep, deck composition, append-only evidence records (`harness/README.md`). |
 | `harness/gate_driver.py` | Block-specific measurements on top of the core: timing, peak current, `R_ON`, UVLO thresholds, shoot-through charge, terminal SOA, and the grid-P45 helper. Stdlib only; imports the core's `corners` and never restates it. |
 | `tests/` | Hermetic `unittest` suites on synthetic waveforms. No ngspice, no PDK, no `klt`. |
+| `harness/output_stage.py` | Output-stage component bench driver (issue #6): inlines the DUT netlist, exports traces, and derives DT.1 dead time (`gate_dead_time`), ST.1 shoot-through charge, timing, hold-low, forced-output drive and terminal SOA from them with the `gate_driver` extractors. |
+| `output_stage/`, `output_stage_forced/`, `output_stage_nc3/` | the output-stage benches (manifest, fragment) and their append-only `records/`; `design/output_stage.md` reads them. |
 
 ## Running the hermetic checks
 
@@ -39,6 +40,13 @@ validates the shape of the pin; it installs nothing.
 
 Running the harness itself (`python3 -m harness.cli ...` from `sim/`) needs a
 PDK; see `harness/README.md`.
+
+From `sim/`, run `python3 -m harness.output_stage run output_stage --no-write`
+to check the N0 point (tt, 27 °C, 5.00 V). To record the same run, replace
+`--no-write` with `--subset-reason "N0 component characterization"`.
+`--corners`, `--temps` and `--supplies` each accept one local override.
+Submit multi-point grids with `klt sim --wait-for-capacity 600`. Both local
+modes evaluate the manifest limits and exit with status 1 for a failed check.
 
 ## Waveform input contract
 

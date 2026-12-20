@@ -1,0 +1,14 @@
+{
+  "_comment": [
+    "PDK discovery config for sim/harness/pdk.py (issue #4). The spec pins",
+    "sky130A as built by open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "through libs.tech/combined/sky130.lib.spice (spec/target-spec.md section 2).",
+    "~/.ciel is searched before the built-in ~/.volare root because the volare",
+    "store may hold a different open_pdks commit; PDK_ROOT / SKY130_PDK_PATH",
+    "still win when set (the batch fleet exports PDK_ROOT)."
+  ],
+  "name": "sky130",
+  "default_variant": "sky130A",
+  "model_lib": "libs.tech/combined/sky130.lib.spice",
+  "search_roots": ["~/.ciel"]
+}
