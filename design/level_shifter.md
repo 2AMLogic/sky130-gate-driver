@@ -17,3 +17,11 @@ Instantiate `Xls IN VDDH VDDL GND OUT OUTB level_shifter`. The substrate and all
 The four MOSFETs have substrate or well contacts tied to their respective source rails, except Nen, whose body is grounded and source is MID. All use the 5 V device family. Every signal node has a DC path. The design trades static current in Rup for a deterministic disabled state. Integration still requires the separate VDDH UVLO and output-stage clamp.
 
 The [component guide](../sim/level_shifter/README.md) documents the load, waveforms, extraction and evidence layout. To reproduce the SPICE view, netlist the schematic with the sky130A xschemrc, SPICE output and `top_is_subckt=1`. The committed netlist omits the machine-specific first `sch_path` comment.
+
+## Interface measurements
+
+At tt, 27 °C, VDDL = 1.80 V and VDDH = 5.00 V, the IN-to-OUT 50% delay measured **2.26 ns rising and 22.61 ns falling** into 100 fF per output. Across the settled windows, OUT reached at least 99.73% of VDDH high and OUTB reached 96.34%. OUTB stayed below 23.3 mV low. The maximum static current drawn from VDDH across the two states was 57.0 µA. The slower falling edge includes the time Rup takes to recharge OUTB. [Powered N0 record](../sim/level_shifter/records/20261220-034942-3616bec.md)
+
+With VDDL grounded at tt and 27 °C, the 1 ns step to 5.00 V produced a 57.83 mV peak on OUT. The 1 µs, 1 ms and 10 ms ramps to 5.50 V produced peaks of 9.67 mV, 17.9 µV and 2.83 µV. The 1.98 V input drew at most 1.846 µA. The powered and fail-safe records reported zero terminal or rail violations. Removing No and Rout made all four FS.1 checks fail. [Fail-safe N0 record](../sim/level_shifter_failsafe/records/20261220-034943-3616bec.md) · [NC-1 negative control](../sim/level_shifter_failsafe/records/20261220-034942-3616bec.md)
+
+P45 and the two cross-supply pairs still require batch evidence before stage #6 can rely on this interface across the operating range.
