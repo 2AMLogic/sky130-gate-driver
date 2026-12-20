@@ -128,7 +128,7 @@ check.
 
 ### The HH point: a recorded miss against SOA.1
 
-The [HH record](../sim/output_stage/records/20261220-073348-3f6df4b.md)
+The [HH record](../sim/output_stage/records/20261220-084952-ba4317e.md)
 covers the same bench at `VDDH` = 5.50 V, tt, 27 C. Timing, dead time
 (3.27 ns), charge and hold-low pass. **SOA.1 fails** with 111 device-terminal
 readings above 5.5 V. The worst reaches
