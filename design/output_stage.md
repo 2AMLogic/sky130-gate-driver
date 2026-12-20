@@ -1,0 +1,172 @@
+# output_stage: break-before-make pre-driver and 5 V push-pull output stage
+
+Issue #6, a child of #3. `output_stage.sch` is the xschem source and
+`output_stage.spice` is its `klt netlist` export; the two are checked against
+each other, never edited apart:
+
+```
+klt netlist design/output_stage.sch -o design/output_stage.spice --block \
+    --pdk sky130A --rcfile design/xschemrc --relative-paths --canonical-wrap
+klt netlist design/output_stage.sch -o design/output_stage.spice --check --block \
+    --pdk sky130A --rcfile design/xschemrc --relative-paths --canonical-wrap   # match
+```
+
+## Interface
+
+| Port | Direction | Domain | Function |
+|---|---|---|---|
+| `IN` | input | `VDDH` | data, non-inverting: the `VDDH`-domain output of the level shifter (#4), 0 to `VDDH` |
+| `EN` | input | `VDDH` | active-high enable / fail-safe hold-low, driven by the UVLO supervisor (#5); `EN` at 0 V forces `OUT` low whatever `IN` does |
+| `VDDH`, `GND` | power | 5 V | the only supply and return of the block |
+| `OUT` | output | `VDDH` | gate-drive output, rail to rail on `VDDH` |
+
+Subcircuit card: `.subckt output_stage IN EN VDDH GND OUT`. Every device is a
+`sky130_fd_pr__*_g5v0d10v5` primitive at `L = 0.5 um`; there is no source,
+switch or behavioural element inside the DUT and no `VDDL`-domain device: the
+block takes the level shifter's 5 V output, not the 1.8 V pad input.
+
+Load seen at the inputs: about 60 fF each on `IN` and `EN` (the gate
+capacitance of one NAND input, 10 um NMOS + 20 um PMOS; estimated from
+geometry, not measured). Load driven: the ideal 1.0 nF of spec DRV.1.
+
+## Topology
+
+```
+N1  = nand(EN, IN)            ACT = not N1
+GN  = not G1                  G1  = nand(N1, GP)
+GP  = nand(ACT, GNB)          GNB = not GN
+OUT = push-pull of MP1||MP2 (gate GP) and MN1||MN2 (gate GN)
+```
+
+- `ACT = EN and IN` is the gated data. `EN` low makes `ACT` low, which forces
+  `GP` high (pull-up off); with `GP` high `G1` falls and `GN` rises (pull-down
+  on). So the disabled state is `OUT` low through the same cross-coupled gating
+  that makes the dead time, not through a separate clamp.
+- Break-before-make is by feedback, not by a delay line. On an `IN` rise `N1`
+  falls and `G1` rises at once: `GN` falls and the pull-down turns off. `GP`
+  cannot fall until `GNB` (= not `GN`) has risen, and `GNB` rises only once
+  `GN` has fallen below the low trip point of its inverter (about 1.7 V, below
+  the pull-down's 0.8 V threshold plus margin), then slowly, through the
+  3 um pull-up of that inverter into the 320 um gate it drives. On an `IN`
+  fall `ACT` falls and `GP` rises at once: the pull-up turns off. `G1` cannot
+  fall until `GP` has risen enough for its 2 um series NMOS in the `G1` NAND
+  to beat the 80 um PMOS beside it (about 3.5 V), and `GP` rises slowly
+  through the 8 um pull-up of its NAND. Both dead times are gate delays, so
+  they track process, supply and temperature.
+- Every gate is a NAND or an inverter. The first design used NORs and a
+  skewed sense inverter; their series-PMOS midpoint floated above `VDDH`
+  (+0.46 V) and their outputs were kicked 1.4 V below ground by the
+  falling output-gate drive, both outside SOA.3. NAND and inverter stacks
+  have their floating midpoint on the ground side, where the same coupling
+  only lifts it a few tens of millivolts.
+
+## Sizing
+
+Widths in microns, all at `L = 0.5 um`. Drive figures are spec section 3.3 at
+`tt`, 27 C, 5 V: 0.62 and 0.34 mA/um saturation, 1.79 and 5.05 kohm.um
+resistance for NMOS and PMOS.
+
+| Reference | Device | W | nf | Role and why |
+|---|---|---|---|---|
+| `MNNA`, `MNNB` | NMOS | 10 | 1 | series stack of the `N1` NAND; 3 mA into the 200 fF of `N1` |
+| `MPNA`, `MPNB` | PMOS | 20 | 1 | parallel pull-ups of `N1` |
+| `MNA`, `MPA` | NMOS 10, PMOS 20 | | 1 | `ACT` inverter, drives the `ACT` inputs of the `GP` NAND (about 50 fF) |
+| `MNGA` | NMOS | 2 | 1 | sense input of the `G1` NAND (gate `GP`); its ratio to `MPGB` sets the 3.5 V trip |
+| `MNGB` | NMOS | 10 | 1 | bottom of the `G1` stack (gate `N1`), fully on when switching |
+| `MPGA`, `MPGB` | PMOS | 20, 80 | 1 | `G1` pull-ups; `MPGB` (gate `GP`) is the 80 um the 2 um sense device must beat |
+| `MNG`, `MPG` | NMOS 40, PMOS 30 | | 1 | `GN` driver: 1.8 pF of pull-down gate falls in 0.4 ns, rises in 0.7 ns |
+| `MNX`, `MPX` | NMOS 10, PMOS 3 | | 1 | `GNB` sense inverter: strong pull-down (fast turn-off of the `GP` stack), 3 um pull-up gives `GNB` its 2.5 ns rise |
+| `MNP1`, `MNP2` | NMOS | 24 | 1 | series stack of the `GP` NAND: 3.6 pF of pull-up gate falls in 1.5 ns |
+| `MPP1` | PMOS | 8 | 1 | `GP` pull-up on gate `ACT`; deliberately weak so `GP` rises over 7 ns, which is where the falling-edge dead time comes from at no cost to `t_f` |
+| `MPP2` | PMOS | 320 | 1 | second `GP` pull-up (gate `GNB`); its gate is the load that slows `GNB` |
+| `MP1`, `MP2` | PMOS | 1000 each | 100 each | pull-up, 2000 um total: 0.34 mA/um x 2000 um = 0.68 A, twice the 0.30 A of DRV.2 for corner margin; two instances because 1000 um is the widest modelled bin |
+| `MN1`, `MN2` | NMOS | 500 each | 50 each | pull-down, 1000 um total: 0.62 A against the 0.25 A of DRV.3 |
+
+Fingers go in as `nf` with the whole width, as spec section 2 asks; the two
+parallel output devices per side are separate instances, each with its own
+mismatch draw.
+
+The taper is `IN` (about 60 fF) into the `N1` NAND, whose 10/20 um devices
+drive the 200 fF of `N1`, then the 10/20 um `ACT` inverter and the 10/20 um
+`G1` NAND, each stage driving roughly three to four times its own input
+capacitance. The last stages are sized by the output gates they charge, not by
+a taper ratio: 24 um series NMOS for 3.6 pF, 40/30 um for 1.8 pF.
+
+## Evidence at N0 (tt, 27 C, 5.00 V)
+
+All records are under `sim/`, written by `python3 -m harness.output_stage run
+<experiment>` from `sim/`, and name the library file, its SHA-256, the corner
+section and the `SOURCES` line. Limits are the proposed N0 column of
+`spec/target-spec.md` (status: proposed).
+
+| Row | Target at N0 | Measured | Record |
+|---|---|---|---|
+| TIM.1 `t_pd`, worst edge | <= 25 ns | 11.93 ns (`LH` 8.42, `HL` 11.93) | `output_stage/records/20261220-071017-a46ead1.md` |
+| TIM.2 `t_r` into 1.0 nF | <= 20 ns | 9.03 ns | same |
+| TIM.3 `t_f` into 1.0 nF | <= 20 ns | 8.03 ns | same |
+| TIM.4 `|t_pd,LH - t_pd,HL|` | <= 5 ns | 3.55 ns | same |
+| DT.1 dead time, worst edge | >= 2 ns | 3.37 ns, no overlap | same |
+| ST.1 `Q_ST` per edge | <= 0.25 nC | 0.003 pC (`HL`), below 1e-5 pC (`LH`) | same |
+| Hold-low, `OUT` peak with `EN` at 0 V | < 0.2 V | 9e-9 V (`IN` high and toggling) | same |
+| SOA.1, SOA.3 at N0 | 0 violations | 0, 0 | same |
+| DRV.2 `I_PK,SRC` | >= 0.30 A | 0.659 A | `output_stage_forced/records/20261220-071012-a46ead1.md` |
+| DRV.3 `I_PK,SNK` | >= 0.25 A | 0.601 A | same |
+| DRV.4 `R_ON,P` | <= 10 ohm | 4.50 ohm | same |
+| DRV.5 `R_ON,N` | <= 10 ohm | 4.40 ohm | same |
+
+`t_pd` is read from this block's data input at 50 % of `VDDH`; the level
+shifter's delay is #4's and the end-to-end number is #7's. Every N0 stretch
+value of the target table is met as well: `t_pd` 15 ns, `t_r`/`t_f` 12 ns,
+`I_PK` 0.45/0.40 A, `R_ON` 5.6/6.3 ohm, `Q_ST` 0.10 nC.
+
+The current-probe polarity is proven inside the timing record: the charge
+through each pull over an edge equals `C_LOAD x VDDH` to within 1e-4.
+
+### The HH point: a recorded miss against SOA.1
+
+`output_stage/records/20261220-071102-a46ead1.md` runs the same bench at
+`VDDH` = 5.50 V, tt, 27 C. Timing, dead time (3.27 ns), `Q_ST` and hold-low
+pass. **SOA.1 fails**: 111 device-terminal readings exceed 5.5 V, the worst
+5.651 V (`|V_GD|` of `MNX`/`MPX`, whose drain `GNB` overshoots to 5.651 V
+when `GP` rises), the rest 5.50 to 5.57 V. SOA.3 passes: every node stays
+within `VDDH` + 0.151 V and -0.069 V.
+
+The cause is the one spec section 3.4 names: `VDDH,max` equals the 5.5 V gate
+limit, so any overshoot on any internal node is outside model validity. With
+1 ns edges every CMOS gate in the block couples a few tens of millivolts above
+the rail (the 0.15 V on `GNB` is the largest, a 320 um PMOS's gate-drain
+charge against the 3 um pull-up of its driver). This is not removable by
+sizing without slowing every edge to the point where the block misses its
+timing rows. It is reported as a miss, not redefined; whether SOA.3's 0.20 V
+bound is the governing row for these excursions at HH is for the spec owners
+to decide through a decision record.
+
+### NC-3: the known-bad variant fails
+
+`output_stage_nc3/records/20261220-071133-a46ead1.md` drives the same edge
+train into the same output devices with the cross-coupled feedback replaced by
+two inverters. It fails as a control must: dead time -3.53 ns (the pull-down
+gate crosses first), two overlapping transitions, `Q_ST` 0.683 nC on the
+falling edges. Had it passed, the `Q_ST` and dead-time checks would be broken.
+
+## Simulation notes
+
+- The decks use `.options method=gear`. With ngspice's default trapezoidal
+  rule the small internal nodes ring by a few hundred millivolts at the gate
+  edges (`ACT` to -0.24 V in an unrecorded bring-up probe at N0); gear gives
+  the same timing to 1 ps without the ringing.
+- The device currents are read from the simulator's device probes
+  (`@m.<instance>.xmp1...[id]`), which ngspice only keeps as time series when
+  listed in a `save` line before the analysis. A `save` line also drops every
+  unlisted vector, so the manifest saves `all` plus the probes.
+- `ngspice` runs with `num_threads=1`; its OpenMP default made the same 100 ns
+  deck take four minutes instead of seven seconds on this host.
+- Tool friction, filed on the tool tracker as `2AMLogic/klayout-tools#10029`:
+  `klt netlist` with only `--pdk` cannot resolve xschem's stock `devices/`
+  symbols (port pins, labels), which is why `design/xschemrc` exists.
+
+## Not done here
+
+Grid P45 and mismatch Monte Carlo evidence, the integrated driver, layout,
+DRC, LVS, and the electromigration and latch-up rows belong to #7, #8 and
+later issues.

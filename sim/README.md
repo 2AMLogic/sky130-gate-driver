@@ -17,6 +17,8 @@ known answers.
 | `harness/` | Generic sim-harness-core: PDK discovery, the five-corner sweep, deck composition, append-only evidence records (`harness/README.md`). |
 | `harness/gate_driver.py` | Block-specific measurements on top of the core: timing, peak current, `R_ON`, UVLO thresholds, shoot-through charge, terminal SOA, and the grid-P45 helper. Stdlib only; imports the core's `corners` and never restates it. |
 | `tests/` | Hermetic `unittest` suites on synthetic waveforms. No ngspice, no PDK, no `klt`. |
+| `harness/output_stage.py` | Output-stage component bench driver (issue #6): inlines the DUT netlist, exports traces, and derives DT.1 dead time (`gate_dead_time`), ST.1 shoot-through charge, timing, hold-low, forced-output drive and terminal SOA from them with the `gate_driver` extractors. |
+| `output_stage/`, `output_stage_forced/`, `output_stage_nc3/` | the output-stage benches (manifest, fragment) and their append-only `records/`; `design/output_stage.md` reads them. |
 
 ## Running the hermetic checks
 
@@ -39,6 +41,11 @@ validates the shape of the pin; it installs nothing.
 
 Running the harness itself (`python3 -m harness.cli ...` from `sim/`) needs a
 PDK; see `harness/README.md`.
+
+An output-stage bench runs from `sim/` with
+`python3 -m harness.output_stage run <experiment> --corners tt --temps 27 --supplies 5.0 --subset-reason "..."`;
+its derived measurements are computed from exported traces, which `harness.cli run`
+cannot read.
 
 ## Waveform input contract
 
