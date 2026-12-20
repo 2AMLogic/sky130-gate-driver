@@ -1,3 +1,148 @@
 # sim
 
-Testbenches and PVT corner results (ngspice). harness/ carries the generic sim-harness-core scaffold (see harness/README.md); testbenches and results are empty until there is something to simulate.
+Testbenches and PVT corner results (ngspice). `harness/` carries the generic
+sim-harness-core scaffold (see `harness/README.md`) plus `gate_driver.py`, the
+block's measurement layer on top of it; `tests/` is the hermetic suite that
+proves those measurements read a waveform correctly.
+
+Nothing here is a DUT result yet. No schematic exists (issue #3), so no sim
+record has been written and no number below is evidence. What exists is the
+measurement machinery and the proof that it is right: an extractor that
+mis-reads a trace would turn every later record into a confident wrong number,
+so the extractors are proven first, on synthetic waveforms with analytically
+known answers.
+
+| Path | What it is |
+|---|---|
+| `harness/` | Generic sim-harness-core: PDK discovery, the five-corner sweep, deck composition, append-only evidence records (`harness/README.md`). |
+| `harness/gate_driver.py` | Block-specific measurements on top of the core: timing, peak current, `R_ON`, UVLO thresholds, shoot-through charge, terminal SOA, and the grid-P45 helper. Stdlib only; imports the core's `corners` and never restates it. |
+| `tests/` | Hermetic `unittest` suites on synthetic waveforms. No ngspice, no PDK, no `klt`. |
+
+## Running the hermetic checks
+
+From the repository root, with nothing but `python3`:
+
+```
+python3 -m unittest discover -s sim/tests -v
+python3 scripts/reuse-check.py
+```
+
+These are exactly the two commands `.github/workflows/ci.yml` runs on every
+pull request, merge-queue trial merge and push to `main`. The first is the
+extractor suite with its planted-fault negative controls. The second checks
+that `gate_driver.py` still reuses the core's `corners` module and its
+45-point grid rather than a copy, and that `layout/toolchain.json` is a
+well-formed pin: valid JSON with no key declared twice, a non-empty list of
+`klt` command names, a full 40-hex commit that the install URL is pinned to
+(never a branch or a short sha), and a non-empty `klayout` package floor. It
+validates the shape of the pin; it installs nothing.
+
+Running the harness itself (`python3 -m harness.cli ...` from `sim/`) needs a
+PDK; see `harness/README.md`.
+
+## Waveform input contract
+
+Every extractor in `gate_driver.py` takes one time axis and the traces sampled
+on it. A trace is a sequence of real numbers, one per sample: **time in
+seconds, voltages in volts, currents in amperes**. A trace is refused, with an
+error naming the trace and the sample, if it has fewer than two samples, if
+any trace differs in length from the time axis, if any sample is not a finite
+real number (`nan`, `inf`, a boolean), or if time is not strictly increasing.
+
+A trace that runs but does not contain what the measurement needs is refused
+too, never patched: an output edge that never starts or never completes, or a
+driver that never releases on a UVLO ramp, is a `MissingCrossingError`. A
+missing crossing is never skipped, extrapolated or replaced by a default.
+
+Crossings are located between two samples and interpolated linearly, so a
+piecewise-linear trace is measured exactly. Supply levels are supplied per
+trace (`vddl`, `vddh`) and are the levels *that trace* ran at; a nominal
+constant is never assumed.
+
+`crop(t, traces, t_start, t_stop)` cuts a window out of a trace pair and adds
+interpolated samples at both bounds, for per-edge quantities and for interval
+checks.
+
+## Conventions and measurements
+
+**Current sign.** `i_out` (through the load or the source holding OUT) is
+**positive when the driver sources** current into the load and **negative when
+it sinks**. A bench whose current probe is wired the other way round reports a
+source peak of zero or less and fails its bound.
+
+`i_pullup` and `i_pulldown`, the output devices' own currents, are each
+**positive when conducting the way the device is meant to**: the pull-up from
+`VDDH` toward OUT, the pull-down from OUT toward `GND`.
+
+| Quantity | Function | Definition |
+|---|---|---|
+| `t_pdLH`, `t_pdHL` | `timing` | IN crossing 50 % of `VDDL` to OUT crossing 50 % of `VDDH`, each input edge paired with the output edge of the same direction |
+| `t_r`, `t_f` | `timing` | OUT between 10 % and 90 % of `VDDH`, per edge (spec TIM.1–3 read them into `C_LOAD` = 1.0 nF) |
+| Peak source / sink current | `peak_currents` | `max(i_out)` and `-min(i_out)`, as amplitudes (spec DRV.2–3, with OUT forced) |
+| `R_ON` pull-up | `pullup_resistance` | `(VDDH - V_OUT) / I_OUT`, OUT forced, IN high; the current must be sourcing |
+| `R_ON` pull-down | `pulldown_resistance` | `V_OUT / (-I_OUT)`, OUT forced, IN low; the current must be sinking |
+| `Q_ST` | `shoot_through_charge` | integral of `max(0, min(i_pullup, i_pulldown)) dt`: the charge through both output devices at once, per edge window |
+| `V_UVLO` rising / falling | `uvlo_thresholds` | the `VDDH` at which OUT first exceeds, and drops back below, 0.5 V on a commanded-on rise-then-fall ramp |
+| `V_HYS` | `UvloThresholds.hysteresis_v` | rising threshold minus falling threshold |
+| Peak `OUT` | `hold_low_check` | the maximum over every sample of the interval handed in, transients included |
+
+A wrong-signed current into an on-resistance is an error, not a large
+resistance: it means the input is on the wrong side or the probe is reversed.
+
+**Shoot-through needs the device currents.** The load current alone cannot
+show crowbar charge: with both output devices on equally the net output
+current is zero while the crowbar charge is not. The extractor integrates the
+*simultaneous* conduction of the two device currents.
+
+## Checks
+
+Plain bounds (a delay under a maximum, a current over a minimum) are the
+generic evaluator's job: `report.evaluate_checks` over a `PointResult`, and
+`Timing.summary()`, `PeakCurrent.as_dict()` and `UvloThresholds.as_dict()`
+produce exactly that shape. Two checks are relations instead and live in
+`gate_driver.py`:
+
+- `operating_supply_gate` -- the UVLO rising threshold must sit **strictly
+  below** the minimum operating `VDDH`. At or above it the block stays locked
+  out at a legal supply, the cold-corner trap this block exists to avoid. The
+  low line defaults to the lowest point of the harness's own supply grid.
+- `soa_check` -- every device's peak `|V_GS|`, `|V_GD|`, `|V_DS|` (and
+  `|V_BS|` when a body node is given) against a limit supplied **per device
+  and per terminal**. A missing limit is an error; nothing is inferred from a
+  device's name or from its supply rating, because one device's terminals do
+  not share a rating.
+
+No spec bound is built into the module. The limits the tests use are fixture
+values, and the block's own bounds are whatever `spec/target-spec.md` says
+once it is ratified; a caller passes them in.
+
+## Grid P45
+
+`gate_driver.p45_grid()` is the 45-point verification grid -- process {`tt`,
+`ff`, `ss`, `fs`, `sf`} x temperature {-40, 27, 125} degC x `VDDH`
+{4.50, 5.00, 5.50} V -- built by the core's own `corners.build_grid`, with
+unique per-point ids. `VDDL` is not a grid axis: it rides with `VDDH`
+(`gate_driver.vddl_of`), at 1.62 / 1.80 / 1.98 V.
+
+## What the hermetic suite proves
+
+`tests/test_gate_driver.py` checks every extractor against hand-computed
+values, in both polarities and at every supply point, and checks that each
+planted fault is rejected:
+
+| Planted fault | Rejected by |
+|---|---|
+| UVLO rising threshold at 4.55 V, or at 4.50 V exactly | `operating_supply_gate` |
+| 1.2 V power-up glitch on a trace that settles low | `hold_low_check` (0.2 V bound) |
+| Shoot-through overlap of 0.3 nC | the 0.25 nC bound, through `report.evaluate_checks` |
+| Gate overshoot to `|V_GS|` = 5.7 V; a 10 V drain kick | `soa_check`, naming the device and terminal |
+| Output edge that never starts, or is cut off before 90 % | `timing` (`MissingCrossingError`) |
+| Ramp that never releases the output | `uvlo_thresholds` (`MissingCrossingError`) |
+| Non-finite sample, ragged traces, non-monotonic time | every extractor (`TraceError`) |
+
+Each negative test also shows what a lazy checker would have done -- read the
+settled value, time against a nominal rail, take one rating for every
+terminal -- and that the extractor does not.
+
+`tests/test_offline_checks.py` does the same for `scripts/reuse-check.py` and
+pins that the CI workflow runs both commands on all three events.
