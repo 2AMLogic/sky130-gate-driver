@@ -1,0 +1,84 @@
+{
+  "name": "level_shifter",
+  "netlist": "ls_logic.spice",
+  "description": "Powered logic, delay and open-input behavior with 100 fF on each output.",
+  "claim": "Both outputs settle to the specified logic levels in both input states at each tested supply pair. A floating input selects low OUT.",
+  "netlist_provenance": "schematic",
+  "nominal_supply_v": 5.0,
+  "supply_tolerance": 0.1,
+  "temperatures_c": [
+    -40,
+    27,
+    125
+  ],
+  "corners": [
+    "mos"
+  ],
+  "analyses": [
+    "set wr_singlescale",
+    "set wr_vecnames",
+    "set numdgt=15",
+    "tran 1n 10u 0 1n"
+  ],
+  "params": {
+    "ls_vddl": "1.8"
+  },
+  "measure": {
+    "out_high_fraction": "0",
+    "outb_high_fraction": "0",
+    "out_low_v": "0",
+    "outb_low_v": "0",
+    "floating_out_peak_v": "0",
+    "t_pd_lh_s": "0",
+    "t_pd_hl_s": "0",
+    "t_r_s": "0",
+    "t_f_s": "0",
+    "i_vddh_static_a": "0",
+    "i_vddl_static_a": "0",
+    "vddl_v": "0",
+    "soa_violations": "0",
+    "soa_rail_violations": "0",
+    "floating_nodes": "0",
+    "soa_rail_tracking_exceptions": "0",
+    "in_high_current_a": "0"
+  },
+  "checks": {
+    "out_high_fraction": {
+      "min": 0.9
+    },
+    "outb_high_fraction": {
+      "min": 0.9
+    },
+    "out_low_v": {
+      "max": 0.19999999999999998
+    },
+    "outb_low_v": {
+      "max": 0.19999999999999998
+    },
+    "floating_out_peak_v": {
+      "max": 0.19999999999999998
+    },
+    "soa_violations": {
+      "max": 0
+    },
+    "soa_rail_violations": {
+      "max": 0
+    },
+    "floating_nodes": {
+      "max": 0
+    },
+    "in_high_current_a": {
+      "max": 1e-05
+    }
+  },
+  "evidence": {
+    "record_kind": "corner-matrix",
+    "extra": {
+      "Load": "100 fF to ground per output on every DUT instance",
+      "SOA limits": "Each g5v0d10v5 MOS: |VGS|, |VGD| and |VBS| ≤ 5.5 V, |VDS| ≤ 11 V. High-domain nodes within −0.20 V to VDDH + 0.20 V. All four MOS use thick oxide. No SOA.2 exceptions apply."
+    },
+    "notes": [
+      "Run with python3 -m sim.harness.level_shifter. Derived measurements replace the scalar placeholders after each trace is read."
+    ]
+  }
+}

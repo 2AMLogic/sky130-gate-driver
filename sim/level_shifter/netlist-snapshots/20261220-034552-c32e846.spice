@@ -1,0 +1,16 @@
+* Frozen netlist snapshot for record 20261220-034552-c32e846
+* sha256     : 9f6844715d11362f6586c03301e948fb765e5ebe896d4b382b109d89301bebbb
+* This is a verbatim copy taken at record time. Do not edit.
+* The component runner sets ls_vddl for each supply pair.
+VH vddh 0 {vdd_val}
+VL vddl 0 {ls_vddl}
+VI in 0 PULSE(0 {ls_vddl} 1u 1n 1n 4.999u 10u)
+XDUT in vddh vddl 0 out outb level_shifter
+CO out 0 100f
+CB outb 0 100f
+* IN.3 is a separate DUT with no voltage source on its IN pin.
+VHF vddh_f 0 {vdd_val}
+VLF vddl_f 0 {ls_vddl}
+XOPEN in_f vddh_f vddl_f 0 out_f outb_f level_shifter
+COF out_f 0 100f
+CBF outb_f 0 100f

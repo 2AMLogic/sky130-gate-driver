@@ -8,7 +8,7 @@ Instantiate `Xls IN VDDH VDDL GND OUT OUTB level_shifter`. The substrate and all
 | Nin | nfet_g5v0d10v5 | 18 / 0.5 | Lower series switch controlled by IN. With both switches on the stack discharges OUTB against Rup. Thick oxide accepts the independent 1.98 V input when VDDL is absent. |
 | Po | pfet_g5v0d10v5 | 2 / 0.5 | Charges OUT from VDDH when OUTB is low. The small drain limits capacitive feedthrough on startup. |
 | No | nfet_g5v0d10v5 | 3 / 0.5 | Discharges OUT when OUTB rises. |
-| Rup / Rdiv | res_xhigh_po | 0.35 / 17 and 0.35 / 450 | Set the default high on OUTB and leave headroom below VDDH. Rup sources static current when the stack is on and sets the slower recovery edge. |
+| Rup / Rdiv | res_xhigh_po | 0.35 / 13 and 0.35 / 450 | Set the default high on OUTB and leave headroom below VDDH. Rup sources static current when the stack is on and sets the slower recovery edge. |
 | Rin / Rout | res_xhigh_po | 0.35 / 147 each | Provide DC returns for an open IN and for OUT before No conducts. |
 | Rmid | res_xhigh_po | 0.35 / 300 | Discharges MID between the two series switches when both are off. |
 | Cstart | cap_mim_m3_1 | 12 / 12 | Couples a fast rising VDDH onto OUTB to keep Po off and turn No on during power-up. |

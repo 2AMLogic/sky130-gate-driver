@@ -38,7 +38,7 @@ FLOATING = re.compile(
     r"singular matrix|floating node|no dc path|dc path to ground|undefined value|timestep too small",
     re.IGNORECASE,
 )
-RAMP_NAMES = ("step", "1us", "1ms", "10ms")
+RAMP_NAMES = {"1n": "step", "1u": "1us", "1m": "1ms", "10m": "10ms"}
 
 
 def terminals(dut, instance, ports):
@@ -148,15 +148,18 @@ def exporting(tb, groups, directory):
     vectors = [f"v({node})" for node in sorted(nodes - {"0"})]
     currents = ["i(vh)", "i(vl)", "i(vi)"] if tb.experiment == LOGIC else ["i(vh)", "i(vbias)"]
     lines, exports = [], []
+    ramp = RAMP_NAMES[tb.params["ls_rise"]] if tb.experiment == FAILSAFE else "logic"
     for line in tb.analyses:
         lines.append(line)
         kind = line.split()[0]
+        if line.startswith("alterparam ls_rise="):
+            ramp = RAMP_NAMES[line.split("=")[1]]
         if kind in ("tran", "op"):
             path = directory / f"{len(exports)}.dat"
             lines.append(f"wrdata {path.name} " + " ".join(vectors + currents))
             if kind == "op":
                 lines.append("print " + " ".join(vectors))
-            exports.append((path, kind == "op"))
+            exports.append((path, kind == "op", ramp))
     return dataclasses.replace(tb, analyses=tuple(lines), measure={"export_done": "1"}), exports
 
 
@@ -193,7 +196,7 @@ def evaluate(slug, exports, groups, vddl, vddh, log):
         "soa_rail_tracking_exceptions": 0,
         "soa_rail_violations": 0,
     }
-    for index, (path, op) in enumerate(exports):
+    for path, op, ramp in exports:
         t, v = read_trace(path, op)
         violations, exceptions, rail = stress(t, v, groups, op=op)
         out["soa_violations"] += violations
@@ -202,10 +205,10 @@ def evaluate(slug, exports, groups, vddl, vddh, log):
         if slug == LOGIC:
             out.update(powered(t, v, vddl, vddh))
         else:
-            target = vddh if index < 2 else 5.5
+            target = vddh if ramp == "step" else 5.5
             if not math.isclose(v["vddh"][-1], target) or (not op and abs(v["vddh"][0]) > 1e-6):
                 raise ValueError(f"{path.name}: VDDH did not reach the intended endpoints")
-            key = "out_peak_" + RAMP_NAMES[index // 2] + "_v"
+            key = "out_peak_" + ramp + "_v"
             out[key] = max(out.get(key, -math.inf), *(max(v[n]) for n in ("out", "out_f", "out_dc")))
             out["in_current_a"] = max(out.get("in_current_a", 0), max(map(abs, v["i(vbias)"])))
             if not op:
@@ -227,8 +230,11 @@ def run(
     nominal=False,
     cross_pairs=False,
     negative_control=False,
+    supersedes="",
 ):
     tb = load(SIM_DIR / slug)
+    if supersedes and not report.record_exists(tb.experiment_dir, supersedes):
+        raise ValueError(f"Unknown superseded record: {supersedes}")
     if negative_control:
         if slug != FAILSAFE or corners or cross_pairs:
             raise ValueError("The NC-1 negative control runs at N0 in the fail-safe bench")
@@ -309,7 +315,7 @@ def run(
                 print(result.log_path.read_text()[-1600:], file=sys.stderr)
             print(point.corner_id, result.status, result.message, flush=True)
             results.append(result)
-            for path, _ in exports:
+            for path, _, _ in exports:
                 path.unlink(missing_ok=True)
     if lib_sha != hashlib.sha256(pdk.model_lib.read_bytes()).hexdigest():
         raise ValueError("Model library changed during the run")
@@ -336,6 +342,7 @@ def run(
         started.isoformat(),
         (dt.datetime.now(dt.timezone.utc) - started).total_seconds(),
         subset_reason=subset_reason,
+        supersedes=supersedes,
         git=git,
         extensions=ext,
         toolchain=toolchain.summary(drifts, pins, allowed=False),
@@ -366,6 +373,7 @@ def main(argv=None):
         help="remove the NC-1 output pull-down at N0 (expect failure)",
     )
     p.add_argument("--subset-reason", default="")
+    p.add_argument("--supersedes", default="")
     args = parser.parse_args(argv)
     try:
         return run(
@@ -376,6 +384,7 @@ def main(argv=None):
             args.nominal,
             args.cross_pairs,
             args.negative_control,
+            args.supersedes,
         )
     except (NgspiceMissing, PdkNotFound, OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)

@@ -13,7 +13,7 @@ C {devices/opin.sym} 640 -680 0 0 {name=p5 lab=OUT}
 C {devices/opin.sym} 780 -680 0 0 {name=p6 lab=OUTB}
 T {Supply qualification and translation} 70 -600 0 0 0.32 0.32 {}
 C {sky130_fd_pr/cap_mim_m3_1.sym} 160 -440 0 0 {name=Cstart W=12 L=12}
-C {sky130_fd_pr/res_xhigh_po.sym} 330 -440 0 0 {name=Rup W=0.35 L=17}
+C {sky130_fd_pr/res_xhigh_po.sym} 330 -440 0 0 {name=Rup W=0.35 L=13}
 N 160 -470 160 -510 {}
 N 160 -510 330 -510 {}
 N 330 -510 330 -470 {}
