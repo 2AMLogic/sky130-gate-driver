@@ -94,33 +94,37 @@ a taper ratio: 24 um series NMOS for 3.6 pF, 40/30 um for 1.8 pF.
 
 ## Evidence at N0 (tt, 27 C, 5.00 V)
 
-All records are under `sim/`, written by `python3 -m harness.output_stage run
-<experiment>` from `sim/`, and name the library file, its SHA-256, the corner
-section and the `SOURCES` line. Limits are the proposed N0 column of
-`spec/target-spec.md` (status: proposed).
+From `sim/`, run `python3 -m harness.output_stage run output_stage
+--subset-reason "N0 component characterization"` to record the nominal point.
+Each record names the library file, its SHA-256, the corner section and the
+`SOURCES` line. Limits are the proposed N0 column of `spec/target-spec.md`.
 
 | Row | Target at N0 | Measured | Record |
 |---|---|---|---|
-| TIM.1 `t_pd`, worst edge | <= 25 ns | 11.93 ns (`LH` 8.42, `HL` 11.93) | `output_stage/records/20261220-071017-a46ead1.md` |
-| TIM.2 `t_r` into 1.0 nF | <= 20 ns | 9.03 ns | same |
+| TIM.1 `t_pd`, worst data edge | <= 25 ns | 11.906 ns (`LH` 8.424, `HL` 11.906) | [N0 timing record](../sim/output_stage/records/20261220-073307-8b867f3.md) |
+| TIM.2 `t_r` into 1.0 nF | <= 20 ns | 9.02 ns | same |
 | TIM.3 `t_f` into 1.0 nF | <= 20 ns | 8.03 ns | same |
-| TIM.4 `|t_pd,LH - t_pd,HL|` | <= 5 ns | 3.55 ns | same |
+| TIM.4 data delay mismatch | <= 5 ns | 3.482 ns | same |
 | DT.1 dead time, worst edge | >= 2 ns | 3.37 ns, no overlap | same |
-| ST.1 `Q_ST` per edge | <= 0.25 nC | 0.003 pC (`HL`), below 1e-5 pC (`LH`) | same |
+| ST.1 `Q_ST`, maximum per direction | <= 0.25 nC | 0.00320 pC (`HL`), 0.0000156 pC (`LH`) | same |
 | Hold-low, `OUT` peak with `EN` at 0 V | < 0.2 V | 9e-9 V (`IN` high and toggling) | same |
 | SOA.1, SOA.3 at N0 | 0 violations | 0, 0 | same |
 | DRV.2 `I_PK,SRC` | >= 0.30 A | 0.659 A | `output_stage_forced/records/20261220-071012-a46ead1.md` |
-| DRV.3 `I_PK,SNK` | >= 0.25 A | 0.601 A | same |
+| DRV.3 `I_PK,SNK` | >= 0.25 A | 0.602 A | same |
 | DRV.4 `R_ON,P` | <= 10 ohm | 4.50 ohm | same |
 | DRV.5 `R_ON,N` | <= 10 ohm | 4.40 ohm | same |
 
-`t_pd` is read from this block's data input at 50 % of `VDDH`; the level
-shifter's delay is #4's and the end-to-end number is #7's. Every N0 stretch
+`t_pd` uses the 50 % crossings of XDRV's data input and output. XENR, with
+`IN` held high, measures the enable path separately. Its rising and falling
+delays are 8.389 ns and 11.935 ns. The level shifter's delay belongs to #4
+and the end-to-end measurement to #7. Every N0 stretch
 value of the target table is met as well: `t_pd` 15 ns, `t_r`/`t_f` 12 ns,
 `I_PK` 0.45/0.40 A, `R_ON` 5.6/6.3 ohm, `Q_ST` 0.10 nC.
 
-The current-probe polarity is proven inside the timing record: the charge
-through each pull over an edge equals `C_LOAD x VDDH` to within 1e-4.
+Across both instances, pull-up charge on rising edges ranges from 1.00083 to
+1.00089 times `C_LOAD × VDDH`. Pull-down charge on falling edges ranges from
+1.00161 to 1.00163 times that value. Every edge meets the 0.98–1.02 probe
+check.
 
 ### The HH point: a recorded miss against SOA.1
 
