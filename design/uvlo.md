@@ -58,9 +58,11 @@ with `dVbe` between one 2-unit pnp (`Q1A`, `Q1B`) and 48 units in parallel
 1.2433 V, and over grid P45 it moves only 1.230 to 1.247 V (the
 [grid record](../sim/uvlo/records/20261220-173630-8e5ae83.md)). A
 threshold-derived trip cannot do this (spec section 5: 4.96 V on the cold
-high-threshold corner). The pnp's emitter current density is 2.6 to
-4.4 uA/um2 over the grid, inside its 0.01 to 10 uA/um2 validity, and
-`|VBE|` peaks at 0.88 V.
+high-threshold corner). At N0 the three pnp branches span 0.142 to
+3.408 uA/um2 at 5.00 V, within the 0.01 to 10 uA/um2 model range.
+The maximum branch density across the original P45 records is
+4.370 uA/um2. The peak absolute base-emitter voltage is 0.876179 V
+on the ramp and 0.925141 V on the dead start.
 
 **Guard rings (spec 3.4, layout requirement, not done here).** Each pnp
 is a substrate device: the emitter is a `li`-contacted `p+` diffusion
@@ -203,7 +205,7 @@ A `Vbe`/`dVbe` core has a zero-current state: the mirror's gates at the
 rail, the amplifier's pair with no tail current, the emitter nodes wherever
 leakage leaves them. In that state nothing pulls `NB` down and the
 comparator has no current, so `EN` is low. Four mechanisms keep `EN` low
-until the reference is up, and the [dead-start record](../sim/uvlo_deadstart/records/20261220-173622-8e5ae83.md)
+until the reference is up, and the [dead-start record](../sim/uvlo_deadstart/records/20261220-180416-300c89e.md)
 starts the block from the wound-up state to show it:
 
 1. **The injector breaks the zero-current state.** `MSD` holds `DD` at 0
@@ -238,11 +240,14 @@ Records are append-only under `sim/uvlo/records/` and
 `sim/uvlo_deadstart/records/`; each names the library file, its SHA-256,
 the corner sections and the `SOURCES` line. The grid records were run on
 the Spot batch fleet through `klt sim` and carry the job's report beside
-the decks and logs.
+the decks and logs. Both N0 records use the corrected density limits and
+a 1 mV hold-low guard. The P45 columns below come from the original runs,
+which recorded maximum density and used a 25 mV guard. Grid verification
+of the minimum branch density and the tighter guard is pending.
 
 | Row | Bound | N0 (tt, 27 C, 5.00 V) | Grid P45 | Record |
 |---|---|---|---|---|
-| UVL.1 `V_UVLO,R` | 3.6 to 4.3 V | 3.9498 V | 3.9087 to 3.9626 V | [N0](../sim/uvlo/records/20261220-173612-8e5ae83.md), [grid](../sim/uvlo/records/20261220-173630-8e5ae83.md) |
+| UVL.1 `V_UVLO,R` | 3.6 to 4.3 V | 3.9498 V | 3.9087 to 3.9626 V | [N0](../sim/uvlo/records/20261220-180416-300c89e.md), [grid](../sim/uvlo/records/20261220-173630-8e5ae83.md) |
 | UVL.2 `V_HYS` | 150 to 350 mV | 198.5 mV | 197.2 to 198.9 mV | same |
 | UVL.2 `V_UVLO,F` | >= 3.25 V | 3.7513 V | 3.7115 to 3.7644 V | same |
 | UVL.4 no lock-out | `OUT` >= 0.9 `VDDH` at 4.50 V; `V_UVLO,R` < 4.50 V | 4.500 V | 4.500 to 4.501 V; worst `V_UVLO,R` 3.9626 V | same |
@@ -250,9 +255,9 @@ the decks and logs.
 | IQ.1 `I_VDDH` | <= 80 uA (stretch 40 uA at N0) | 22.4 uA | 18.2 to 28.5 uA | same |
 | UVL.7 `VDDL` independence | <= 50 mV over the supply points | — | by-axis check on the supply axis passes (the block takes no `VDDL`) | grid |
 | SOA.1 | no terminal violation | 0 | 0 | same |
-| SOA.3 | `VDDH` +/- 0.2 V | 0 | 0 | same |
-| pnp validity | `|VBE|` <= 5 V, <= 10 uA/um2 | 0.77 V, 3.4 uA/um2 | <= 0.88 V, <= 4.4 uA/um2 | same |
-| UVL.8 dead start | `OUT` < 0.2 V until release | 0.0 mV | see the dead-start record | [N0](../sim/uvlo_deadstart/records/20261220-173622-8e5ae83.md) |
+| SOA.3, supervisor nodes at `VDDH` >= 2.0 V | `VDDH` +/- 0.2 V | 0 | 0 | same |
+| pnp model range (ramp) | absolute VBE <= 5 V, 0.01 to 10 uA/um2 at the operating supply | 0.7674 V, 0.142 to 3.408 uA/um2 | peak 0.8762 V, maximum 4.370 uA/um2 | same |
+| UVL.8 dead start | `OUT` < 0.2 V until release | 0.0 mV | see the dead-start record | [N0](../sim/uvlo_deadstart/records/20261220-180416-300c89e.md) |
 
 The cold corners (ss, sf at -40 C) release at 3.909 to 3.922 V, 0.58 V
 under the 4.50 V low line; the hot corners at 3.953 to 3.963 V, 0.34 V
@@ -261,20 +266,19 @@ centre: the comparator's keeper current and the pair's drain-voltage
 difference are a systematic offset, and the divider is cut 20 mV low for
 it.
 
-Dead start (VDDH steps to 3.5 V with the reference in its zero-current
-state, holds 2 ms, then ramps): `V_UVLO,R` 3.9087 to 3.9626 V over the
-grid, `V_UVLO,F` 3.7085 to 3.7613 V, hysteresis 200.2 to 202.4 mV, `OUT`
-under 0.4 mV below the release level, every check passing: the [dead-start grid record](../sim/uvlo_deadstart/records/20261220-174103-8e5ae83.md).
+The dead-start bench holds VDDH at 3.5 V for 2 ms from the zero-current
+state, rises at 1 V/ms, then falls at 2.75 V/ms. The
+original grid measured `V_UVLO,R` of 3.9087 to 3.9626 V, `V_UVLO,F` of
+3.7085 to 3.7613 V and hysteresis of 200.2 to 202.4 mV. `OUT` stayed
+under 0.4 mV with the original 25 mV guard. [Dead-start grid record](../sim/uvlo_deadstart/records/20261220-174103-8e5ae83.md)
 
 ### Recorded misses and findings
 
-- **SOA.3 below 2 V.** Every node lags the rail while the 0 -> 5.5 V -> 0
-  ramp collapses it: up to 0.40 V beyond the +0.2 V bound at ss, -40 C
-  (`soa_rail_tail_excursion_v`). SOA.3 is checked while `VDDH` is at or
-  above 2.0 V, where the reference regulates, and the collapse is reported
-  as the tail. A node cannot discharge faster than a rail that is being
-  driven to zero; whether SOA.3 applies to a collapsing supply is for the
-  spec owners (as #15 asks for SOA.1 at HH).
+- **SOA.3 below 2 V.** At ss, -40 C, the worst UVLO node exceeds the
+  provisional rail bounds by 0.404 V on the ramp and 0.440 V on the
+  dead start. The bench reports this as `soa_rail_tail_excursion_v`
+  and counts violations separately at and above 2.0 V. The scope of
+  SOA.3 during power-down is open. [Spec decision #17](https://github.com/2AMLogic/sky130-gate-driver/issues/17)
 - **The load's midpoints.** The output stage's gate-stack midpoints (`GPM`,
   `G1M`) kick below ground at the `EN` edges: 0.30 V beyond the bound at
   ss, -40 C on the ramp, 0.42 V at fs, -40 C on the dead start. That is
