@@ -1,0 +1,40 @@
+name: CI
+
+# PDK-free gate for every pull request, every merge-queue trial merge and
+# every push to main. Nothing here installs ngspice, xschem, klt or a PDK:
+# the hermetic suite proves the gate-driver measurement extractors on
+# synthetic waveforms, including every planted-fault negative control, and
+# the offline check proves the block layer still reuses the generic
+# sim-harness core and that the layout toolchain pin is well formed.
+#
+# The same two commands run, unconditionally, on all three events. Running
+# the real 45-corner sweep needs the PDK and is a deliberate, recorded act on
+# a host that has it (sim/README.md) -- never something CI mints.
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Hermetic harness (no PDK, no ngspice)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          # The harness and its tests are stdlib-only (sim/harness/README.md);
+          # there is nothing to install and no dependency matrix to sweep.
+          python-version: '3.12'
+
+      - name: Hermetic unit tests and planted-fault negative controls
+        run: python3 -m unittest discover -s sim/tests -v
+
+      - name: Reuse and layout toolchain pin check
+        run: python3 scripts/reuse-check.py
