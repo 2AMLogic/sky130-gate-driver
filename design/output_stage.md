@@ -109,8 +109,8 @@ Each record names the library file, its SHA-256, the corner section and the
 | ST.1 `Q_ST`, maximum per direction | <= 0.25 nC | 0.00320 pC (`HL`), 0.0000156 pC (`LH`) | same |
 | Hold-low, `OUT` peak with `EN` at 0 V | < 0.2 V | 9e-9 V (`IN` high and toggling) | same |
 | SOA.1, SOA.3 at N0 | 0 violations | 0, 0 | same |
-| DRV.2 `I_PK,SRC` | >= 0.30 A | 0.659 A | `output_stage_forced/records/20261220-071012-a46ead1.md` |
-| DRV.3 `I_PK,SNK` | >= 0.25 A | 0.602 A | same |
+| DRV.2 `I_PK,SRC` | >= 0.30 A | 0.658045 A (rising IN) | [N0 forced-output record](../sim/output_stage_forced/records/20261220-084858-b3d27f4.md) |
+| DRV.3 `I_PK,SNK` | >= 0.25 A | 0.599381 A (falling IN) | same |
 | DRV.4 `R_ON,P` | <= 10 ohm | 4.50 ohm | same |
 | DRV.5 `R_ON,N` | <= 10 ohm | 4.40 ohm | same |
 
