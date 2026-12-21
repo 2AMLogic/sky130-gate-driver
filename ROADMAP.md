@@ -6,15 +6,15 @@ a 5 V gate-drive swing into a nanofarad-class load, and holds its output low
 whenever a supply is unusable ([`README.md`](README.md),
 [`spec/target-spec.md`](spec/target-spec.md) §1). It is driving toward an
 integrated transistor-level driver (level shifter, UVLO supervisor,
-break-before-make output stage) with append-only evidence for every row of the
-target table across the 45-point PVT grid and the 200-run mismatch Monte Carlo
-([#3](https://github.com/2AMLogic/sky130-gate-driver/issues/3)), then up the
-README's design-stage ladder: `schematic-sim`, `layout-DRC-LVS-clean`,
-`extracted-verified`, `silicon`. The failure it exists to design out is a UVLO
-that locks the driver out at the cold low-line corner (`VDDH` = 4.50 V, −40 °C;
-spec §5, row UVL.4). Its second job is the friction protocol in
-[`CLAUDE.md`](CLAUDE.md): every tool gap met on the way is filed against
-`klayout-tools`.
+break-before-make output stage). The schematic milestone calls for append-only
+records of the driver's electrical performance across the 45-point PVT grid
+and under mismatch ([#3](https://github.com/2AMLogic/sky130-gate-driver/issues/3)).
+The driver must turn on at the cold low-line corner (`VDDH` = 4.50 V, −40 °C)
+without a UVLO lockout (spec §5, row UVL.4). Under the friction protocol, file
+gaps in `klayout-tools` in its tracker, describing the tool behaviour in
+general terms. Report other tooling problems to the owner of the affected
+tool or service, as with the fleet batch-capacity issue below
+([`CLAUDE.md`](CLAUDE.md)).
 
 Status as of 2026-12-21, `main` @ `6bab019`. This file orders the work; it is
 not evidence and sets no limit. The evidence of record is the append-only
@@ -68,8 +68,12 @@ Both are held on the same thing; see Blocked and waiting.
 
 - **Integrate and record the full grid**
   ([#7](https://github.com/2AMLogic/sky130-gate-driver/issues/7)). Compose the
-  three components into `design/gate_driver.sch`, and record exactly 45 unique
-  PVT points for every reported quantity. #7 also inherits two SOA items:
+  three components into `design/gate_driver.sch` and record 45 unique PVT
+  points. Measure propagation delays and rise/fall times into 1.0 nF, peak
+  source/sink currents, on-resistance, shoot-through and dead-time. Record UVLO
+  thresholds and hysteresis, cold low-line operation, the `VDDL`-absent output
+  clamp, quiescent currents and device terminal voltages. Two SOA checks
+  carry over from the component benches.
   - SOA.3 graded over the whole `VDDH` fall on the integrated driver, including
     samples below 2.0 V, with any remaining miss carried into a mitigation
     assessment (DR-0002 D5). The two UVLO component tails recorded so far are
@@ -77,17 +81,21 @@ Both are held on the same thing; see Blocked and waiting.
   - Whether the HH SOA.1 miss on the output stage persists across the grid
     (#15 left full-grid coverage to #7).
 - **Mismatch Monte Carlo and cold UVLO margin**
-  ([#8](https://github.com/2AMLogic/sky130-gate-driver/issues/8)). 200 runs per
-  point on the integrated DUT, 3-sigma margins against the target bounds, zero
-  cold low-line lock-outs, failed seeds preserved as failures.
+  ([#8](https://github.com/2AMLogic/sky130-gate-driver/issues/8)). Use the PVT
+  record to justify the mismatch conditions. Run 200 samples per point on the
+  integrated driver and report distributions and 3-sigma margins for UVLO
+  thresholds and hysteresis, the fail-safe clamp, timing, drive and quiescent
+  currents, shoot-through and terminal SOA. Check for zero cold low-line
+  lockouts and zero 5 V SOA violations, and retain failed seeds.
 - **Replace the any-corner timing estimate.** The 2× step from N0 to any-point
   timing bounds is an estimate that the first full-grid run replaces through a
   decision record (spec §7 item 3).
 
 ## Later
 
-These follow from the README's stage ladder and from rows of the target table.
-None has an issue yet, and none should be opened ahead of #7 and #8.
+After #7 and #8, the README's stage ladder puts layout before extracted
+verification, with silicon characterization possible after tape-out. Whether
+the project will proceed to layout or tape-out is open (question 4).
 
 - **Layout, DRC and LVS through `klt`** ([`layout/README.md`](layout/README.md)),
   including the layout-time rows: LT.1 guard taps (the check method is recorded
@@ -109,11 +117,17 @@ None has an issue yet, and none should be opened ahead of #7 and #8.
   a batch-capable host, resolve any failed limit, then re-review.
 - **#3, #7, #8: sequencing.** #7 waits on #4 and #5; #8 waits on #7; #3 is the
   parent and closes with them.
-- **Ratification of the spec: the reviews and the operator.** A spec row or
-  bound needs distinct EE and market reviews and operator ratification before
-  its status line changes ([`CLAUDE.md`](CLAUDE.md)). Spec §7 lists seven open
-  items for those reviews, including the `VDDL` upper bound, the raised drive
-  currents and eight provisional bounds.
+- **Ratification of spec rows and bounds.** Open the ratifying PR with
+  `Status: proposed`. Before requesting review, push `Status: RATIFIED` or
+  mark the individual rows for partial ratification. Obtain an EE review and
+  a market review on that commit from two distinct reviewers independent of
+  the PR and design authors. The operator then ratifies that commit. Merge it
+  once `2am/ratification` passes.
+  A later push requires fresh reviews and operator ratification on the new
+  head ([`CLAUDE.md`](CLAUDE.md),
+  [DR-0002](spec/decision-records/DR-0002-soa3-power-down.md)). Spec §7 lists
+  seven open items for those reviews, including the `VDDL` upper bound, the
+  raised drive currents and eight provisional bounds.
 - **A separately bounded power-down condition: evidence.** It stays open until
   device evidence and system evidence exist that this repository does not have
   (DR-0002 D4). Until then SOA.3's bounds hold over the whole fall.
