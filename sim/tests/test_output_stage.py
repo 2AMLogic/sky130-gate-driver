@@ -11,12 +11,13 @@ from __future__ import annotations
 import datetime
 import hashlib
 import io
+import json
 import re
 import shutil
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -334,7 +335,7 @@ class ComponentBench(unittest.TestCase):
             with (
                 patch.object(ost, "SIM_DIR", root),
                 patch.object(ost, "find_pdk", return_value=pdk),
-                patch.object(ost, "ngspice_version", return_value="ngspice-47"),
+                patch.object(ost.cli, "ngspice_version", return_value="ngspice-47"),
                 patch.object(ost, "run_point", side_effect=simulate),
                 patch.object(ost, "evaluate") as evaluate,
                 patch.object(datetime, "datetime", wraps=datetime.datetime) as clock,
@@ -380,7 +381,7 @@ class ComponentBench(unittest.TestCase):
             def run_once():
                 with (
                     patch.object(ost, "SIM_DIR", root), patch.object(ost, "find_pdk", return_value=pdk),
-                    patch.object(ost, "ngspice_version", return_value="ngspice-47"),
+                    patch.object(ost.cli, "ngspice_version", return_value="ngspice-47"),
                     patch.object(ost, "run_point", side_effect=simulate),
                     patch.object(ost, "evaluate", return_value=passing),
                     redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as errors,
@@ -418,6 +419,101 @@ class ComponentBench(unittest.TestCase):
                 self.assertEqual(ost.run("output_stage", subset_reason="grid test", **axes), 2)
                 pdk.assert_not_called()
                 reserve.assert_not_called()
+
+    @contextmanager
+    def bench(self, slug, pins=None, records=()):
+        """A throwaway ``sim/`` holding ``slug``'s bench over a PDK fixture,
+        ``toolchain.json`` holding ``pins`` (``None``: no pin file) and
+        ``records`` as this experiment's finished record ids; yields ``(root, pdk)``."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shutil.copytree(SIM_DIR / slug / "testbench", root / slug / "testbench")
+            (root / "model.lib").touch()
+            if pins is not None:
+                (root / "toolchain.json").write_text(json.dumps(pins))
+            for record_id in records:
+                (root / slug / "records").mkdir(exist_ok=True)
+                (root / slug / "records" / f"{record_id}.md").write_text("finished record")
+            yield root, Pdk("fixture", root, "fixture", "test", "model.lib")
+
+    def refusal(self, slug, pins, *flags, records=()):
+        """``(exit code, stderr)`` of the CLI's ``run`` on a :meth:`bench` with
+        ngspice 47 mocked. The run must stop before any point is simulated,
+        scratch workspace allocated or evidence bundle reserved."""
+        errors = io.StringIO()
+        with self.bench(slug, pins, records) as (root, pdk):
+            with (
+                patch.object(ost, "SIM_DIR", root),
+                patch.object(ost, "find_pdk", return_value=pdk),
+                patch.object(ost.cli, "ngspice_version", return_value="ngspice-47"),
+                patch.object(ost, "run_point") as simulate,
+                patch.object(report_mod, "reserve_record_id") as reserve,
+                redirect_stdout(io.StringIO()), redirect_stderr(errors),
+            ):
+                code = ost.main(["run", slug, *flags])
+            simulate.assert_not_called()
+            reserve.assert_not_called()
+            self.assertFalse((root / slug / "_build").exists())
+            self.assertFalse((root / slug / "corners").exists())
+        return code, errors.getvalue()
+
+    def test_malformed_pins_exit_one_with_a_diagnostic_before_anything_runs(self):
+        code, errors = self.refusal("output_stage", {"ngspice_min_major": "bad"}, "--no-write")
+        self.assertEqual(code, 1)
+        self.assertIn("error: invalid toolchain pins:", errors)
+        self.assertIn("'ngspice_min_major' must be a positive integer, got 'bad'", errors)
+
+    def test_drift_exits_three_before_anything_runs(self):
+        code, errors = self.refusal("output_stage", {"ngspice_min_major": 48})
+        self.assertEqual(code, 3)
+        self.assertIn("toolchain drift:", errors)
+        self.assertIn("older than the validated engine", errors)
+
+    def test_recorded_subset_without_justification_names_the_gaps(self):
+        code, errors = self.refusal("output_stage", {"ngspice_min_major": 47})
+        self.assertEqual(code, 2)
+        self.assertIn("error: this run is a subset of the mandated PVT matrix (", errors)
+        self.assertIn("temperature: missing -40 C, 125 C", errors)
+        self.assertIn("supply: missing 4.50 V, 5.50 V", errors)
+        self.assertIn("process: only 1 corner(s) (tt)", errors)
+        self.assertIn("--subset-reason", errors)
+
+    def test_unknown_supersedes_id_exits_two_naming_the_nearest_records(self):
+        code, errors = self.refusal(
+            "output_stage", {"ngspice_min_major": 47},
+            "--subset-reason", "fixture", "--supersedes", "20260101-000000-beee",
+            records=("20260101-000000-beef",),
+        )
+        self.assertEqual(code, 2)
+        self.assertIn("error: --supersedes '20260101-000000-beee' does not name an existing record in",
+                      errors)
+        self.assertIn("nearest existing records: 20260101-000000-beef", errors)
+
+    def test_supersedes_naming_a_finished_record_is_recorded_against_it(self):
+        slug = "output_stage_forced"
+        prior = "20260101-000000-beef"
+        passing = {"i_peak_source_a": 0.6, "i_peak_sink_a": 0.6, "r_on_pullup_ohm": 4.5,
+                   "r_on_pulldown_ohm": 4.4, "soa_violations": 0.0, "soa_rail_violations": 0.0}
+
+        def simulate(deck_tb, pdk, point, workdir, **kwargs):
+            (workdir / "traces/0.dat").write_text("x")
+            return runner_mod.PointResult(point, status="ok")
+
+        with self.bench(slug, records=(prior,)) as (root, pdk):
+            with (
+                patch.object(ost, "SIM_DIR", root), patch.object(ost, "find_pdk", return_value=pdk),
+                patch.object(ost.cli, "ngspice_version", return_value="ngspice-47"),
+                patch.object(ost, "run_point", side_effect=simulate),
+                patch.object(ost, "evaluate", return_value=passing),
+                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()),
+            ):
+                code = ost.main(["run", slug, "--subset-reason", "fixture", "--supersedes", f" {prior} "])
+                self.assertEqual(code, 0)
+            written = [path for path in (root / slug / "records").glob("*.md") if path.stem != prior]
+            self.assertEqual(len(written), 1)
+            record = written[0].read_text()
+            self.assertIn(f"**Supersedes**: {prior}\n", record)
+            self.assertIn("Justification: fixture", record)
 
     def test_forced_peaks_use_only_the_corresponding_input_edge(self):
         slug = "output_stage_forced"
