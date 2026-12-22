@@ -7,7 +7,7 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-20T23:20:00Z (snapshot; compare against live labels)_
+_Generated: 2026-12-22T00:14:02Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -24,7 +24,7 @@ _None._
 
 `loom:important`; taken before unlabelled work.
 
-- **#4**: Implement the SKY130 fail-safe 1.8 V to 5 V level shifter *(building)*
+- **#4**: Implement the SKY130 fail-safe 1.8 V to 5 V level shifter
 
 ## Ready
 
@@ -44,13 +44,12 @@ Issues currently being built (`loom:building`).
 
 - **#4**: Implement the SKY130 fail-safe 1.8 V to 5 V level shifter
 - **#5**: Develop the cold-safe SKY130 driver UVLO supervisor
-- **#17**: Define the SOA.3 test condition during VDDH power-down
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#16**: feat: add cold-safe VDDH UVLO supervisor with P45 benches *(held)*
 
 ## Approved (Awaiting Merge)
 
@@ -64,7 +63,6 @@ Issues carrying `loom:curated`.
 
 - **#4**: Implement the SKY130 fail-safe 1.8 V to 5 V level shifter *(curated)*
 - **#5**: Develop the cold-safe SKY130 driver UVLO supervisor *(curated)*
-- **#17**: Define the SOA.3 test condition during VDDH power-down *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -82,11 +80,11 @@ _None._
 | Very important | 0 |
 | Important | 1 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 3 |
-| Held, no other bucket | 6 |
-| PRs awaiting review | 0 |
+| In Progress (`loom:building`) | 2 |
+| Held, no other bucket | 4 |
+| PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 3 |
+| Curated | 2 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

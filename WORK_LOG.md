@@ -4,8 +4,14 @@ Chronological record of merged pull requests and closed issues.
 
 ## Entries
 
+### 2026-12-21
+
+- **PR #20**: docs: write the roadmap
+
 ### 2026-12-20
 
+- **PR #19**: docs: define the SOA.3 test condition during VDDH power-down
+- **Issue #17** (closed): Define the SOA.3 test condition during VDDH power-down
 - **PR #14**: feat: add break-before-make output stage with recorded benches
 - **PR #11**: feat: add hermetic gate-driver measurement extractors and CI
 - **Issue #15** (closed): Spec decision needed: does SOA.3's rail bound govern the HH gate-drive overshoot that SOA.1 flags?
