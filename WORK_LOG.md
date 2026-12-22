@@ -4,6 +4,11 @@ Chronological record of merged pull requests and closed issues.
 
 ## Entries
 
+### 2026-12-22
+
+- **PR #23**: fix(sim): reuse the generic run preflight in the output-stage bench
+- **Issue #22** (closed): Reuse generic run preflight in the output-stage bench
+
 ### 2026-12-21
 
 - **PR #20**: docs: write the roadmap
