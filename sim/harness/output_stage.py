@@ -40,10 +40,9 @@ from pathlib import Path
 from . import cli
 from . import gate_driver as gd
 from . import report as report_mod
-from . import toolchain as toolchain_mod
 from .corners import build_grid, parse_corner_list, resolve_corners
 from .pdk import Pdk, find_pdk
-from .runner import NgspiceMissing, ngspice_version, run_point
+from .runner import NgspiceMissing, run_point
 from .testbench import freeze, load
 
 SIM_DIR = Path(__file__).resolve().parent.parent
@@ -466,20 +465,15 @@ def run(
     points = build_grid(selected, temperatures, voltages)
     point = points[0]
     pdk = pin_pdk(find_pdk(SIM_DIR))
-    ngspice = ngspice_version()
-    pins = toolchain_mod.load_pins(SIM_DIR)
-    drifts = toolchain_mod.check(pdk.version, ngspice, sys.version.split()[0], pins)
-    if drifts:
-        print(toolchain_mod.format_drifts(drifts), file=sys.stderr)
-        return 3
+    pre = cli._toolchain_preflight(pdk, False, sim_dir=SIM_DIR)
+    if isinstance(pre, int):
+        return pre
+    ngspice, tc_summary = pre
     subset_reason, supersedes = subset_reason.strip(), supersedes.strip()
     if write:
-        if not report_mod.matrix_conformance(tb, points)["full"] and not subset_reason:
-            print("error: subset of the mandated PVT matrix needs --subset-reason", file=sys.stderr)
+        if not cli._subset_reason_ok(tb, points, subset_reason):
             return 2
-        if supersedes and not report_mod.record_exists(tb.experiment_dir, supersedes):
-            print(f"error: --supersedes {supersedes!r} does not name an existing record",
-                  file=sys.stderr)
+        if not cli._supersedes_ok(tb, supersedes):
             return 2
     started = _dt.datetime.now(_dt.timezone.utc)
     git = report_mod.git_provenance(REPO_ROOT)
@@ -536,7 +530,7 @@ def run(
         tb, pdk, points, results, ngspice, REPO_ROOT, record_id, started.isoformat(), wall,
         supersedes=supersedes, subset_reason=subset_reason, git=git, evidence_dir=bundle,
         extensions=replace(tb.evidence, extra=extra),
-        toolchain=toolchain_mod.summary(drifts, pins, allowed=False),
+        toolchain=tc_summary,
     )
     report_mod.write_netlist_snapshot(tb, tb.experiment_dir, record_id)
     path = report_mod.write_record(record, tb.experiment_dir)
