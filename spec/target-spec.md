@@ -72,8 +72,8 @@ legacy binned model set (`libs.tech/ngspice/sky130.lib.spice`) that disagrees
 with the first for the 5 V devices (§3.3), so a record names the library file,
 its SHA-256, the section and the `SOURCES` line it ran against. The UVLO
 threshold levels of UVL.1 and UVL.2 have to hold on both sets: the legacy
-library is run with mismatch off at the 15 process × temperature points too,
-and a divergence is recorded as a finding, not averaged away. UVL.3 and
+library is run with mismatch off at all 45 points of P45 too (all three `VDDL`
+levels), and a divergence is recorded as a finding, not averaged away. UVL.3 and
 UVL.1's statistical floor (§5) are graded on the continuous set only: the
 legacy set gives the 5 V devices no threshold mismatch (§3.3), so a 3-sigma
 figure from it would omit the term §5 calls the live risk.
@@ -129,14 +129,16 @@ stress limit.
 
 ### 3.4 Terminal rules
 
-SOA.1 and SOA.2 are **RATIFIED**. **SOA.3 is `proposed`**: its ±0.20 V values
-are not ratified (its power-down test window is, through DR-0002).
+SOA.1 and SOA.2 are **RATIFIED**. **SOA.3 and SOA.4 are `proposed`**: their
+±0.20 V values are not ratified (SOA.3's power-down test window is, through
+DR-0002).
 
 | ID | Rule | Bound | Basis |
 |---|---|---|---|
 | SOA.1 | every `*_g5v0d10v5` terminal, in every analysis | `VGS` and `VGD` magnitudes ≤ 5.5 V; `VDS` ≤ 11.0 V; `VBS` ≤ 5.5 V | model validity [W1] |
 | SOA.2 | every `*_01v8` terminal, in every analysis | `VGS`, `VGD`, `VDS` and `VBS` magnitudes ≤ 1.95 V, except that a difference between two `VDDL`-referenced nodes (below) may reach 1.98 V | model validity [W1]; the 30 mV excess is a bounded exception (§7, item 1) |
 | SOA.3 | any `VDDH`-domain node | not above `VDDH` + 0.20 V nor below −0.20 V | provisional |
+| SOA.4 | any internal `VDDL`-domain node, with `VDDL` in its SUP.1 range | not above `VDDL` + 0.20 V nor below −0.20 V | provisional |
 
 **`VDDL`-referenced nodes (SOA.2).** `IN`, `VDDL`, `GND` and every node of
 the `VDDL` domain whose logic levels are `GND` and `VDDL`, whether it is
@@ -148,6 +150,14 @@ involves any other node.
 SOA.1 holds at DC by construction: `VDDH,max` equals the 5.5 V gate limit, so
 the output stage's gate terminals have no margin at the HH point and any
 overshoot there is outside model validity. That is why SOA.3 is its own row.
+
+SOA.2 has the same property on the `VDDL` domain: at the HH point `VDDL` =
+1.98 V equals its ceiling, so a full-swing node has 0 mV of overshoot margin.
+SOA.4 is SOA.3's counterpart there, a bound on node excursion past the rails.
+It does not raise SOA.2's ceiling: an overshoot that takes a terminal
+difference above 1.98 V violates SOA.2 whether or not it passes SOA.4. There
+is no `VDDL`-domain circuit record yet. If one shows that SOA.2 cannot be met
+at HH, the remedy is a circuit change or a new decision record (§7, item 1).
 
 **SOA.3 test condition during power-down.** Apply SOA.3 to every
 `VDDH`-domain node throughout the falling `VDDH` ramp, through its endpoint,
@@ -197,9 +207,10 @@ evidence-backed change, are in
 | SOA.1 | Terminal voltages | §3.4 rule SOA.1, every point and every MC sample | — | §3.4 | **RATIFIED** |
 | SOA.2 | Terminal voltages | §3.4 rule SOA.2, every point and every MC sample | — | §3.4 | **RATIFIED** |
 | SOA.3 | Terminal voltages | §3.4 rule SOA.3, every point and every MC sample | — | §3.4 | proposed |
+| SOA.4 | Terminal voltages | §3.4 rule SOA.4, every point and every MC sample | — | §3.4 | proposed |
 | LT.1 | Latch-up | output fingers enclosed by continuous guard taps; every diffusion-to-tap distance ≤ 15 µm | — | layout evidence [L2]; `klt` checks no latch-up rule today, so the check method is recorded with the layout | **RATIFIED** |
 | LT.2 | Electromigration | `met3`/`met4`/`met5` output straps pass the SkyWater electrical-DR limits at the peak currents of DRV.2 and DRV.3 | — | no number here: the limits are not in the published periphery rules [W3]; bound at layout time | proposed |
-| AREA.1 | `Area` | ≤ 0.060 mm² | ≤ 0.035 mm² | bounding-box area of the DRC-clean, LVS-matched block, guard rings and power metal included, pads and sealring excluded | **RATIFIED** |
+| AREA.1 | `Area` | ≤ 0.060 mm² | ≤ 0.035 mm² | bounding-box area of the DRC-clean, LVS-matched block, guard rings and power metal included, pads and sealring excluded; provisional: no floorplan or device-area derivation is recorded | proposed |
 | AREA-EFF | `Area-Eff` | `bbox_tightness` = 1.0; dead margin ≤ 5 µm per edge; largest empty region ≤ 10 % of the box | — | `klt economy` AREA-EFF bounds [S1]; no utilization floor yet (below 0.25 is a flag); all three numbers provisional | proposed |
 
 Stretch values are goals and take their row's status.
@@ -218,7 +229,7 @@ The slow ramp makes the threshold quasi-static; dynamic error stays in UVL.6.
 
 | Row | Runs | Pass rule, on `V_UVLO,R`, at each point |
 |---|---|---|
-| UVL.1 | mismatch off: all 45 points on the continuous set, the 15 process × temperature points on the legacy set | 3.60 V ≤ `V_UVLO,R` ≤ 4.30 V |
+| UVL.1 | mismatch off: all 45 points, on the continuous set and on the legacy set | 3.60 V ≤ `V_UVLO,R` ≤ 4.30 V |
 | UVL.1, statistical floor | 200 MC runs, continuous set | mean − 3·`sigma_upper` ≥ 3.60 V |
 | UVL.3 | the same 200 MC runs | mean + 3·`sigma_upper` ≤ 4.40 V |
 
@@ -327,8 +338,8 @@ The options, recommendations and evidence are in
    terms. Issue #2's first full-grid run replaces it through a decision record.
    **Open: the first full-grid run (#27, #7) settles it by decision record; TIM.1…TIM.3 stay `proposed`.**
 4. **Provisional bounds:** DT.1, ST.1, TIM.4, the upper bound of UVL.2, UVL.7,
-   FS.2, SOA.3, AREA-EFF.
-   **Open: each row stays `proposed` until the event in DR-0003 D1 (#4, #5, #7, #8, a first `klt economy` run).**
+   FS.2, SOA.3, SOA.4, AREA.1, AREA-EFF.
+   **Open: each row stays `proposed` until the event in DR-0003 D1 (#4, #5, #7, #8, a recorded area derivation or layout, a first `klt economy` run).**
 5. **Two model sets, one build.** They disagree on 5 V-device corner order and
    on mismatch structure (§3.3). §2 requires the UVLO thresholds to hold on
    both; the reviews should confirm that is the right call.

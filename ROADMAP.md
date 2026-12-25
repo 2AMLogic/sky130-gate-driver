@@ -27,9 +27,9 @@ snapshot of the tracker, not direction.
 
 Done and on `main`:
 
-- **Target spec, ratified in part (#25).** 24 rows of
+- **Target spec, ratified in part (#25).** 23 rows of
   `spec/target-spec.md` are ratified; TIM.1–TIM.4, DT.1, ST.1, UVL.2, UVL.7,
-  FS.2, SOA.3, LT.2 and AREA-EFF stay `proposed`
+  FS.2, SOA.3, SOA.4, LT.2, AREA.1 and AREA-EFF stay `proposed`
   ([DR-0003](spec/decision-records/DR-0003-ratification-scope.md)). Only the
   ratified rows are limits anyone may cite (#1, #17).
 - **Measurement harness and CI.** Hermetic extractors for timing, peak current,
@@ -118,7 +118,7 @@ the project will proceed to layout or tape-out is open (question 4).
   a batch-capable host, resolve any failed limit, then re-review.
 - **#3, #7, #8: sequencing.** #7 waits on #4 and #5; #8 waits on #7; #3 is the
   parent and closes with them.
-- **The 12 `proposed` rows: evidence.** Each has a settling event in
+- **The 14 `proposed` rows: evidence.** Each has a settling event in
   [DR-0003](spec/decision-records/DR-0003-ratification-scope.md) D1. A later
   ratifying pull request takes the same path: push the status change before
   requesting review, obtain the EE and market reviews, then the operator's

@@ -22,7 +22,7 @@ Design stage: spec
      Area (measured, post-layout): the as-built area of a DRC-clean,
      LVS-matched layout, as a number with units (e.g. 1.059 mm²), taken from
      this repo's own committed measurement. Never a target, a plan, or an
-     estimate — the ratified bound is row AREA.1 of spec/target-spec.md. Until a layout exists, the literal "not yet measured".
+     estimate — the target is row AREA.1 of spec/target-spec.md, still `proposed`. Until a layout exists, the literal "not yet measured".
 
      Design stage: exactly one token, from this ladder, in order —
      spec | schematic-sim | layout-DRC-LVS-clean | extracted-verified | silicon
