@@ -115,9 +115,9 @@ levels; UVL.3 on the continuous set only.**
 Options: (a) both sets; (b) the combined set only, legacy as information.
 Recommendation: (a). The sets reverse the NMOS threshold corner order and
 differ in mismatch structure (§3.3; DR-0001 A.2), and the UVLO window is the
-rows' safety property. The legacy leg is run with mismatch off at the 15
-points of P45, which checks corner order at all three `VDDL` levels. It cannot
-grade a statistical row (D4).
+rows' safety property. The legacy leg is run with mismatch off at all 45
+points of P45 (all three `VDDL` levels), which checks corner order at each
+level. It cannot grade a statistical row (D4).
 
 **Item 6, published versus modeled drive: open, blocks no row.**
 The rows are bounds graded in simulation on the pinned models, and sizing on

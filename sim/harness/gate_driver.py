@@ -20,8 +20,8 @@ relations rather than plain bounds: the operating-supply gate
 on synthetic traces with analytically known answers and proves every planted
 fault is rejected. That suite establishes extractor correctness, never
 physical signoff: a limit a fixture supplies is a fixture value, and the
-block's own bounds live in ``spec/`` (status: proposed) -- none is defaulted
-here. Plain ``min`` / ``max`` bounds on a measured value are the generic
+block's own bounds live in ``spec/`` (each row's status is in
+``spec/target-spec.md`` §4) -- none is defaulted here. Plain ``min`` / ``max`` bounds on a measured value are the generic
 evaluator's job (``report.evaluate_checks`` over a ``PointResult``); the
 ``as_dict`` / ``summary`` shapes below feed it directly.
 
