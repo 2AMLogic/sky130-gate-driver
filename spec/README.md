@@ -1,11 +1,11 @@
 # spec
 
-The target specification and its decision records. All four files carry
-`Status: proposed`: they are drafts for the EE and market reviews that
-`CLAUDE.md` requires, not limits anyone may cite yet. A later pull request,
-or a later head of the one that carries a record, changes the status lines;
-until then the README's own table and this directory can differ, and the
-README says so.
+The target specification and its decision records. The spec is ratified **in
+part**: only the rows its §4 table marks **RATIFIED** are limits anyone may
+cite. A row marked `proposed` is still a draft. DR-0001 is ratified for the
+same rows, DR-0002 for SOA.3's test condition only (not its bounds), and
+DR-0003 sets the scope. A status takes effect when it is merged after the EE
+review, the market review and the operator's ratification (`CLAUDE.md`).
 
 | File | What it is |
 |---|---|

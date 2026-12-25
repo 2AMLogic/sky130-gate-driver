@@ -22,8 +22,7 @@ Design stage: spec
      Area (measured, post-layout): the as-built area of a DRC-clean,
      LVS-matched layout, as a number with units (e.g. 1.059 mm²), taken from
      this repo's own committed measurement. Never a target, a plan, or an
-     estimate — the ratified bound is the AREA row of the target-specification
-     table below. Until a layout exists, the literal "not yet measured".
+     estimate — the ratified bound is row AREA.1 of spec/target-spec.md. Until a layout exists, the literal "not yet measured".
 
      Design stage: exactly one token, from this ladder, in order —
      spec | schematic-sim | layout-DRC-LVS-clean | extracted-verified | silicon
@@ -48,23 +47,17 @@ result. Where the agents hit friction with the open-source tooling — most ofte
 filed as a public issue against the tool itself, so the fix benefits everyone
 using sky130, not just this repo.
 
-## Target specification (DRAFT — engineering to ratify, see issue #1)
+## Target specification (ratified in part)
 
-| Parameter | Target | Stretch |
-|---|---|---|
-| Supplies (`VDDL` logic / `VDDH` driver) | `VDDL`: 1.8 V ± 10%; `VDDH`: 5.0 V ± 10% (`4.5–5.5 V`) across `-40 °C` to `125 °C` | — |
-| Peak output source / sink current (`VDDH = 5.0 V`, `25 °C`) | ≥ 150 mA source and ≥ 200 mA sink without exceeding SKY130 5 V / DE-FET SOA | ≥ 300 mA |
-| Propagation delay & rise/fall time (`C_LOAD = 1.0 nF`, `tt`, `25 °C`, `5.0 V`) | `t_pd <= 25 ns`; `t_r`, `t_f <= 20 ns` (10%–90%) | `t_pd <= 15 ns`; `t_r`, `t_f <= 12 ns` |
-| `VDDH` UVLO rising threshold & hysteresis | Rising turn-on within `3.6–4.3 V`, hysteresis `>= 150 mV`, output actively held low below UVLO | — |
-| Quiescent current (`IN = 0`, static, `5.0 V`, `25 °C`) | ≤ 80 µA on `VDDH`, ≤ 10 µA on `VDDL` | ≤ 40 µA on `VDDH` |
-| Area (including latchup guard rings and low-IR power metal) | ≤ 0.060 mm² | ≤ 0.035 mm² |
+The rows, their values and their status are in
+[`spec/target-spec.md`](spec/target-spec.md) §4; they are not repeated here.
+Only rows marked **RATIFIED** there are limits. The timing, dead-time,
+shoot-through and several other rows are still `proposed`
+([DR-0003](spec/decision-records/DR-0003-ratification-scope.md) says which and
+why). A ratified row is a target, not a measured result.
 
-Issue #1 takes this target spec through review. A separate EE reviewer and a
-separate market reviewer, neither the author of the PR or of the design, read centrally pinned
-instructions and record their reviews against the PR's current head; the
-operator then ratifies, and the `2am/ratification` status turns green. The
-review instructions are not stored in this repo, and a new push to the PR
-starts the reviews over.
+A change to a spec row or bound takes a new decision record, an EE review, a
+market review and the operator's ratification (`CLAUDE.md`).
 
 ## Repo layout
 

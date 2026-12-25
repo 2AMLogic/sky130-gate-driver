@@ -1,16 +1,18 @@
 # DR-0001: Target specification for the 5 V gate driver
 
-- **Status**: proposed
+- **Status**: RATIFIED in part, for the rows DR-0003 D1 lists; its decisions
+  on every other row remain proposed
 - **Date**: 2026-12-19
 - **Author**: Builder agent, issue #1
 - **Decides**: every row of [`spec/target-spec.md`](../target-spec.md)
 
 ## Status notes
 
-This record stays `proposed`. It does not make its own contents binding;
-ratification is deferred to a separate, later pull request that changes the
-status lines here and in the target spec. Append-only from then on: a later
-record supersedes a row, never an edit.
+The status above covers only the rows that
+[DR-0003](DR-0003-ratification-scope.md) puts forward, and takes effect when
+the head carrying it is merged through the procedure in `CLAUDE.md`. Its text
+on a row still `proposed` is not binding. Append-only: a later record
+supersedes a row, never an edit.
 
 ## Context
 

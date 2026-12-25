@@ -1,6 +1,6 @@
 # DR-0003: Scope of the first ratification
 
-- **Status**: proposed
+- **Status**: RATIFIED
 - **Date**: 2026-12-25
 - **Author**: Builder agent, issue #25
 - **Decides**: which rows of [`spec/target-spec.md`](../target-spec.md) are put
