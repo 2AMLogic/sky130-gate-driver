@@ -36,6 +36,14 @@ from harness.testbench import load  # noqa: E402
 
 SLUG = "output_stage"
 SUPPLIES = (5.5, 5.0)
+#: Longest edge ramp :func:`compressed` carries over unscaled.
+MAX_RAMP_NS = 10
+#: CSV columns; a failed unit fills only the first two and ``worst_at``.
+FIELDS = (
+    "point", "vddh_v", "worst_v", "worst_at", "worst_node", "over_5v5_count",
+    "soa1_violations", "soa3_violations", "gnb_peak_v", "t_pd_ns", "t_r_ns",
+    "t_f_ns", "t_pd_mismatch_ns", "dt_min_ns", "q_st_max_pc", "node_excess_mv",
+)
 #: The design the sweep started from; pinned so the table stays reproducible
 #: after the schematic changes.
 BASE_WIDTHS = {"MPX": 3.0, "MPP1": 8.0, "MPP2": 320.0, "MNX": 10.0}
@@ -94,23 +102,38 @@ def variant(dut: str, name: str) -> str:
     # Drop any capacitor already in the committed DUT, then add this point's.
     dut = re.sub(r"(?m)^XMCGNB .*\n", "", dut)
     if cap:
-        dut = dut.replace("\n.ends", "\n" + cap_card(*cap) + "\n.ends")
+        head, end, tail = dut.rpartition("\n.ends")
+        dut = head + "\n" + cap_card(*cap) + end + tail
     return dut
 
 
 def compressed(fragment: str) -> str:
-    """The bench fragment with its PWL times mapped to 40 ns per microsecond."""
+    """The bench fragment with its PWL times mapped to 40 ns per microsecond.
 
-    def time(match):
-        value = float(match.group(1))
-        whole = round(value * 2) / 2
-        ramp_ns = round((value - whole) * 1000)
-        return f"{whole * 40 + ramp_ns:g}n"
+    Each time must be a point of the 0.5 us grid plus a ramp of at most
+    ``MAX_RAMP_NS``, and the mapped times of each PWL must stay strictly
+    increasing. Anything else raises: ngspice accepts a distorted or
+    non-monotonic PWL silently.
+    """
 
-    return "\n".join(
-        re.sub(r"(?<![\w.{])(\d+(?:\.\d+)?)u(?![\w])", time, line) if "PWL(" in line else line
-        for line in fragment.splitlines()
-    )
+    def pwl(line):
+        mapped = []
+
+        def time(match):
+            value = float(match.group(1))
+            whole = round(value * 2) / 2
+            ramp_ns = round((value - whole) * 1000, 6)
+            if not 0 <= ramp_ns <= MAX_RAMP_NS:
+                raise ValueError(f"PWL time {match.group(0)} is off the 0.5 us grid: {line}")
+            mapped.append(whole * 40 + ramp_ns)
+            return f"{mapped[-1]:g}n"
+
+        out = re.sub(r"(?<![\w.{])(\d+(?:\.\d+)?)u(?![\w])", time, line)
+        if any(b <= a for a, b in zip(mapped, mapped[1:])):
+            raise ValueError(f"compressed PWL times are not strictly increasing: {line}")
+        return out
+
+    return "\n".join(pwl(line) if "PWL(" in line else line for line in fragment.splitlines())
 
 
 def render(out: Path) -> None:
@@ -139,7 +162,7 @@ def render(out: Path) -> None:
             decks.append({"id": unit, "deck": f"{unit}.spice", "outputs": ["traces/0.dat"],
                           "timeout_s": 45})
     request = {"backend": "batch", "models": {"pdk": pdk.variant}, "decks": decks,
-               "options": {"max_workers": 8}}
+               "batch": {"capacity_wait_s": 600}, "options": {"max_workers": 8}}
     (out / "request.json").write_text(json.dumps(request, indent=2) + "\n")
     print(f"{len(decks)} decks in {out}")
 
@@ -211,11 +234,10 @@ def tabulate(out: Path, table: Path) -> None:
             unit = out / "out" / f"{name}__{supply:.2f}v"
             try:
                 rows.append(measure(unit / "traces", name, supply))
-            except (OSError, ValueError) as exc:
+            except (OSError, ValueError, KeyError) as exc:
                 rows.append({"point": name, "vddh_v": f"{supply:.2f}", "worst_at": f"FAILED: {exc}"})
-    fields = max(rows, key=len).keys()
     with table.open("w", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(fields), lineterminator="\n")
+        writer = csv.DictWriter(handle, fieldnames=FIELDS, lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
     print(f"wrote {table}: {len(rows)} rows, DUT sha256 {hashlib.sha256(ost.DUT_PATH.read_bytes()).hexdigest()}")
