@@ -144,42 +144,44 @@ evidence-backed change, are in
 
 ## 4. Target table
 
-| ID | Parameter | Target | Stretch | Definition and condition |
-|---|---|---|---|---|
-| SUP.1 | `VDDL` | 1.8 V ± 10 % (1.62–1.98 V) | — | grid axis |
-| SUP.2 | `VDDH` | 5.0 V ± 10 % (4.50–5.50 V) | — | grid axis |
-| SUP.3 | Operating temperature | −40 °C to +125 °C | — | grid axis {−40, 27, 125} °C |
-| IN.1 | Logic input levels | `VIL` ≤ 0.3·`VDDL`, `VIH` ≥ 0.7·`VDDL`, every point | — | `IN` swept 0 ↔ `VDDL`; `OUT` full-swing for `IN` ≥ `VIH` and for `IN` ≤ `VIL` |
-| IN.2 | Input hysteresis | ≥ 10 % of `VDDL` (≥ 180 mV at 1.8 V), every point | — | rising minus falling `IN` trip point |
-| IN.3 | Floating input | `IN` unconnected → `OUT` < 0.2 V | — | with both supplies in range; the internal pull-down draws ≤ 10 µA at `IN` = `VDDL` |
-| DRV.1 | Reference load | `C_LOAD` = 1.0 nF, ideal, to `GND` | — | all TIM.*, ST.*, DT.* rows |
-| DRV.2 | Peak source current `I_PK,SRC` | ≥ 0.30 A at N0; ≥ 0.15 A every point | ≥ 0.45 A at N0 | `OUT` held at 0 V, `IN` rising, UVLO released |
-| DRV.3 | Peak sink current `I_PK,SNK` | ≥ 0.25 A at N0; ≥ 0.12 A every point | ≥ 0.40 A at N0 | `OUT` held at `VDDH`, `IN` falling |
-| DRV.4 | Pull-up resistance `R_ON,P` | ≤ 10 Ω at N0; ≤ 20 Ω every point | ≤ 5.6 Ω at N0 | `OUT` forced to `VDDH`/2, `IN` high: (`VDDH` − `V_OUT`)/`I_OUT` |
-| DRV.5 | Pull-down resistance `R_ON,N` | ≤ 10 Ω at N0; ≤ 20 Ω every point | ≤ 6.3 Ω at N0 | `OUT` forced to `VDDH`/2, `IN` low: `V_OUT`/`I_OUT` |
-| TIM.1 | Propagation delay `t_pd` | ≤ 25 ns at N0; ≤ 50 ns every point | ≤ 15 ns; ≤ 30 ns | `IN` 50 % to `OUT` 50 %, both edges; `IN` edges 1 ns, 100 kHz, 50 % duty |
-| TIM.2 | Rise time `t_r` | ≤ 20 ns at N0; ≤ 40 ns every point | ≤ 12 ns; ≤ 24 ns | `OUT` 10 %…90 % of `VDDH`, into `C_LOAD` |
-| TIM.3 | Fall time `t_f` | ≤ 20 ns at N0; ≤ 40 ns every point | ≤ 12 ns; ≤ 24 ns | as TIM.2 |
-| TIM.4 | Delay mismatch: `t_pd,LH` minus `t_pd,HL`, absolute | ≤ 5 ns at N0; ≤ 10 ns every point | — | provisional: PWM duty fidelity |
-| DT.1 | Break-before-make dead-time `t_DT` | ≥ 2 ns, every point and every MC sample | — | provisional: between the output devices' gate drives crossing 50 % of `VDDH` |
-| ST.1 | Shoot-through charge `Q_ST` | ≤ 0.25 nC per edge, every point and every MC sample | ≤ 0.10 nC | provisional (5 % of a 5 nC load charge): charge drawn from `VDDH` during one `OUT` edge beyond the load charge |
-| UVL.1 | UVLO rising threshold `V_UVLO,R` | 3.6…4.3 V, every point | — | §5 |
-| UVL.2 | UVLO hysteresis `V_HYS` | ≥ 150 mV, every point; ≤ 350 mV so that `V_UVLO,F` ≥ 3.25 V | — | `V_UVLO,R` − `V_UVLO,F`; the upper bound is provisional |
-| UVL.3 | Statistical ceiling | `V_UVLO,R`: mean + 3·`sigma_upper` ≤ 4.40 V at every point | — | 200 MC runs per point; 100 mV below the 4.50 V low line |
-| UVL.4 | No lock-out at low line | at `VDDH` = 4.50 V, `IN` high drives `OUT` ≥ 0.9·`VDDH`, every point and every MC sample | — | the cold low-line failure this spec exists to prevent |
-| UVL.5 | Held low under UVLO | `OUT` < 0.2 V while `VDDH` is below the release level, `IN` high | — | NC-2 |
-| UVL.6 | UVLO response `t_UVLO` | ≤ 500 ns, every point | ≤ 250 ns | `VDDH` steps from the point's level to `V_UVLO,F` − 0.3 V in 10 ns; from the crossing to `OUT` < 0.5 V |
-| UVL.7 | Independence of `VDDL` | `V_UVLO,R` moves ≤ ±50 mV over the three `VDDL` levels | — | provisional |
-| UVL.8 | Start-up state | from any initial condition, including an unstarted reference, `OUT` < 0.2 V until `VDDH` passes that point's `V_UVLO,R` | — | NC-2, dead-start variant |
-| FS.1 | `VDDL` absent | `VDDL` = 0 V: `OUT` < 0.2 V (peak) | — | NC-1 |
-| FS.2 | `IN` current, `VDDL` absent | ≤ 10 µA at `IN` = 1.98 V | — | provisional |
-| IQ.1 | Quiescent current, `I_VDDH` | ≤ 80 µA, every point, `IN` = 0 and `IN` = `VDDL` | ≤ 40 µA at N0 | static, `OUT` open, UVLO released, settled 10 µs |
-| IQ.2 | Quiescent current, `I_VDDL` | ≤ 10 µA, every point, both `IN` states | — | as IQ.1 |
-| SOA.1…3 | Terminal voltages | §3.4, every point and every MC sample | — | §3.4 |
-| LT.1 | Latch-up | output fingers enclosed by continuous guard taps; every diffusion-to-tap distance ≤ 15 µm | — | layout evidence [L2]; `klt` checks no latch-up rule today, so the check method is recorded with the layout |
-| LT.2 | Electromigration | `met3`/`met4`/`met5` output straps pass the SkyWater electrical-DR limits at the peak currents of DRV.2 and DRV.3 | — | no number here: the limits are not in the published periphery rules [W3]; bound at layout time |
-| AREA.1 | `Area` | ≤ 0.060 mm² | ≤ 0.035 mm² | bounding-box area of the DRC-clean, LVS-matched block, guard rings and power metal included, pads and sealring excluded |
-| AREA-EFF | `Area-Eff` | `bbox_tightness` = 1.0; dead margin ≤ 5 µm per edge; largest empty region ≤ 10 % of the box | — | `klt economy` AREA-EFF bounds [S1]; no utilization floor yet (below 0.25 is a flag); all three numbers provisional |
+| ID | Parameter | Target | Stretch | Definition and condition | Status |
+|---|---|---|---|---|---|
+| SUP.1 | `VDDL` | 1.8 V ± 10 % (1.62–1.98 V) | — | grid axis | proposed |
+| SUP.2 | `VDDH` | 5.0 V ± 10 % (4.50–5.50 V) | — | grid axis | proposed |
+| SUP.3 | Operating temperature | −40 °C to +125 °C | — | grid axis {−40, 27, 125} °C | proposed |
+| IN.1 | Logic input levels | `VIL` ≤ 0.3·`VDDL`, `VIH` ≥ 0.7·`VDDL`, every point | — | `IN` swept 0 ↔ `VDDL`; `OUT` full-swing for `IN` ≥ `VIH` and for `IN` ≤ `VIL` | proposed |
+| IN.2 | Input hysteresis | ≥ 10 % of `VDDL` (≥ 180 mV at 1.8 V), every point | — | rising minus falling `IN` trip point | proposed |
+| IN.3 | Floating input | `IN` unconnected → `OUT` < 0.2 V | — | with both supplies in range; the internal pull-down draws ≤ 10 µA at `IN` = `VDDL` | proposed |
+| DRV.1 | Reference load | `C_LOAD` = 1.0 nF, ideal, to `GND` | — | all TIM.*, ST.*, DT.* rows | proposed |
+| DRV.2 | Peak source current `I_PK,SRC` | ≥ 0.30 A at N0; ≥ 0.15 A every point | ≥ 0.45 A at N0 | `OUT` held at 0 V, `IN` rising, UVLO released | proposed |
+| DRV.3 | Peak sink current `I_PK,SNK` | ≥ 0.25 A at N0; ≥ 0.12 A every point | ≥ 0.40 A at N0 | `OUT` held at `VDDH`, `IN` falling | proposed |
+| DRV.4 | Pull-up resistance `R_ON,P` | ≤ 10 Ω at N0; ≤ 20 Ω every point | ≤ 5.6 Ω at N0 | `OUT` forced to `VDDH`/2, `IN` high: (`VDDH` − `V_OUT`)/`I_OUT` | proposed |
+| DRV.5 | Pull-down resistance `R_ON,N` | ≤ 10 Ω at N0; ≤ 20 Ω every point | ≤ 6.3 Ω at N0 | `OUT` forced to `VDDH`/2, `IN` low: `V_OUT`/`I_OUT` | proposed |
+| TIM.1 | Propagation delay `t_pd` | ≤ 25 ns at N0; ≤ 50 ns every point | ≤ 15 ns; ≤ 30 ns | `IN` 50 % to `OUT` 50 %, both edges; `IN` edges 1 ns, 100 kHz, 50 % duty | proposed |
+| TIM.2 | Rise time `t_r` | ≤ 20 ns at N0; ≤ 40 ns every point | ≤ 12 ns; ≤ 24 ns | `OUT` 10 %…90 % of `VDDH`, into `C_LOAD` | proposed |
+| TIM.3 | Fall time `t_f` | ≤ 20 ns at N0; ≤ 40 ns every point | ≤ 12 ns; ≤ 24 ns | as TIM.2 | proposed |
+| TIM.4 | Delay mismatch: `t_pd,LH` minus `t_pd,HL`, absolute | ≤ 5 ns at N0; ≤ 10 ns every point | — | provisional: PWM duty fidelity | proposed |
+| DT.1 | Break-before-make dead-time `t_DT` | ≥ 2 ns, every point and every MC sample | — | provisional: between the output devices' gate drives crossing 50 % of `VDDH` | proposed |
+| ST.1 | Shoot-through charge `Q_ST` | ≤ 0.25 nC per edge, every point and every MC sample | ≤ 0.10 nC | provisional (5 % of a 5 nC load charge): charge drawn from `VDDH` during one `OUT` edge beyond the load charge | proposed |
+| UVL.1 | UVLO rising threshold `V_UVLO,R` | 3.6…4.3 V, every point | — | §5 | proposed |
+| UVL.2 | UVLO hysteresis `V_HYS` | ≥ 150 mV, every point; ≤ 350 mV so that `V_UVLO,F` ≥ 3.25 V | — | `V_UVLO,R` − `V_UVLO,F`; the upper bound is provisional | proposed |
+| UVL.3 | Statistical ceiling | `V_UVLO,R`: mean + 3·`sigma_upper` ≤ 4.40 V at every point | — | 200 MC runs per point; 100 mV below the 4.50 V low line | proposed |
+| UVL.4 | No lock-out at low line | at `VDDH` = 4.50 V, `IN` high drives `OUT` ≥ 0.9·`VDDH`, every point and every MC sample | — | the cold low-line failure this spec exists to prevent | proposed |
+| UVL.5 | Held low under UVLO | `OUT` < 0.2 V while `VDDH` is below the release level, `IN` high | — | NC-2 | proposed |
+| UVL.6 | UVLO response `t_UVLO` | ≤ 500 ns, every point | ≤ 250 ns | `VDDH` steps from the point's level to `V_UVLO,F` − 0.3 V in 10 ns; from the crossing to `OUT` < 0.5 V | proposed |
+| UVL.7 | Independence of `VDDL` | `V_UVLO,R` moves ≤ ±50 mV over the three `VDDL` levels | — | provisional | proposed |
+| UVL.8 | Start-up state | from any initial condition, including an unstarted reference, `OUT` < 0.2 V until `VDDH` passes that point's `V_UVLO,R` | — | NC-2, dead-start variant | proposed |
+| FS.1 | `VDDL` absent | `VDDL` = 0 V: `OUT` < 0.2 V (peak) | — | NC-1 | proposed |
+| FS.2 | `IN` current, `VDDL` absent | ≤ 10 µA at `IN` = 1.98 V | — | provisional | proposed |
+| IQ.1 | Quiescent current, `I_VDDH` | ≤ 80 µA, every point, `IN` = 0 and `IN` = `VDDL` | ≤ 40 µA at N0 | static, `OUT` open, UVLO released, settled 10 µs | proposed |
+| IQ.2 | Quiescent current, `I_VDDL` | ≤ 10 µA, every point, both `IN` states | — | as IQ.1 | proposed |
+| SOA.1 | Terminal voltages | §3.4 rule SOA.1, every point and every MC sample | — | §3.4 | proposed |
+| SOA.2 | Terminal voltages | §3.4 rule SOA.2, every point and every MC sample | — | §3.4 | proposed |
+| SOA.3 | Terminal voltages | §3.4 rule SOA.3, every point and every MC sample | — | §3.4 | proposed |
+| LT.1 | Latch-up | output fingers enclosed by continuous guard taps; every diffusion-to-tap distance ≤ 15 µm | — | layout evidence [L2]; `klt` checks no latch-up rule today, so the check method is recorded with the layout | proposed |
+| LT.2 | Electromigration | `met3`/`met4`/`met5` output straps pass the SkyWater electrical-DR limits at the peak currents of DRV.2 and DRV.3 | — | no number here: the limits are not in the published periphery rules [W3]; bound at layout time | proposed |
+| AREA.1 | `Area` | ≤ 0.060 mm² | ≤ 0.035 mm² | bounding-box area of the DRC-clean, LVS-matched block, guard rings and power metal included, pads and sealring excluded | proposed |
+| AREA-EFF | `Area-Eff` | `bbox_tightness` = 1.0; dead margin ≤ 5 µm per edge; largest empty region ≤ 10 % of the box | — | `klt economy` AREA-EFF bounds [S1]; no utilization floor yet (below 0.25 is a flag); all three numbers provisional | proposed |
 
 A provisional bound is a reasoned starting value with no external source. §7
 lists them for the reviews to accept, move or strike.
@@ -262,26 +264,37 @@ corner passes every nominal check and fails NC-6.
 
 ## 7. Open items for the EE and market reviews
 
+The options, recommendations and evidence are in
+[`decision-records/DR-0003-ratification-scope.md`](decision-records/DR-0003-ratification-scope.md)
+(DR-0003). The items as drafted, each with its disposition:
+
 1. **`VDDL` upper bound.** The issue says ± 10 %, so 1.98 V. The 1.8 V devices
    are modeled to 1.95 V and the foundry's own LV rail is 1.60…1.95 V [W1, W2].
    Keep ± 10 % with SOA.2's 30 mV exception, or cap `VDDL` at 1.95 V (+8.3 %)?
    This draft keeps the issue's envelope.
+   **Resolved: keep ± 10 % (DR-0003 D2; [W1, W2]).**
 2. **Drive strength.** The README draft paired ≥ 150 mA source / ≥ 200 mA sink
    with 20 ns edges into 1 nF. A 20 ns 10 %…90 % edge on 5 V needs 200 mA of
    average current before any sag; the probe puts the need at 0.30 A and
    0.25 A. This draft raises the currents and keeps the edge times.
+   **Resolved: keep the raised currents (DR-0003 D2; DR-0001 D5 and the #6 N0 records).**
 3. **Any-corner timing factor.** The 2× step from N0 to any-point bounds is an
    estimate from the published corner spread and the models' temperature
    terms. Issue #2's first full-grid run replaces it through a decision record.
+   **Open: the first full-grid run (#27, #7) settles it by decision record; TIM.1…TIM.3 stay `proposed`.**
 4. **Provisional bounds:** DT.1, ST.1, TIM.4, the upper bound of UVL.2, UVL.7,
    FS.2, SOA.3, AREA-EFF.
+   **Open: each row stays `proposed` until the event in DR-0003 D1 (#4, #5, #7, #8, a first `klt economy` run).**
 5. **Two model sets, one build.** They disagree on 5 V-device corner order and
    on mismatch structure (§3.3). §2 requires the UVLO thresholds to hold on
    both; the reviews should confirm that is the right call.
+   **Resolved: both sets required (DR-0003 D2; §3.3, DR-0001 A.2).**
 6. **Published versus modeled drive.** The e-test table and the installed
    models differ 2.8× on saturation current (§3.3). Sizing follows the models;
    silicon would decide.
+   **Open, blocks no row: silicon characterization settles it.**
 7. **Utilization floor for AREA-EFF** waits for a first `klt economy` run.
+   **Open: the first `klt economy` run settles it; AREA-EFF stays `proposed`.**
 
 ## 8. Commercial context
 
