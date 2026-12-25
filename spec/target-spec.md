@@ -76,7 +76,10 @@ library is run with mismatch off at all 45 points of P45 too (all three `VDDL`
 levels), and a divergence is recorded as a finding, not averaged away. UVL.3 and
 UVL.1's statistical floor (§5) are graded on the continuous set only: the
 legacy set gives the 5 V devices no threshold mismatch (§3.3), so a 3-sigma
-figure from it would omit the term §5 calls the live risk.
+figure from it would omit the term §5 calls the live risk. Those two statistical
+rules therefore have no second model set behind them: they rest on the
+continuous set alone, whose PMOS threshold-mismatch coefficient SkyWater labels
+"estimated" (§3.3).
 
 ## 3. Device safe-operating-area mapping
 
@@ -182,10 +185,10 @@ evidence-backed change, are in
 | IN.2 | Input hysteresis | ≥ 10 % of `VDDL` (≥ 180 mV at 1.8 V), every point | — | rising minus falling `IN` trip point | **RATIFIED** |
 | IN.3 | Floating input | `IN` unconnected → `OUT` < 0.2 V | — | with both supplies in range; the internal pull-down draws ≤ 10 µA at `IN` = `VDDL` | **RATIFIED** |
 | DRV.1 | Reference load | `C_LOAD` = 1.0 nF, ideal, to `GND` | — | all TIM.*, ST.*, DT.* rows | **RATIFIED** |
-| DRV.2 | Peak source current `I_PK,SRC` | ≥ 0.30 A at N0; ≥ 0.15 A every point | ≥ 0.45 A at N0 | `OUT` held at 0 V, `IN` rising, UVLO released | **RATIFIED** |
-| DRV.3 | Peak sink current `I_PK,SNK` | ≥ 0.25 A at N0; ≥ 0.12 A every point | ≥ 0.40 A at N0 | `OUT` held at `VDDH`, `IN` falling | **RATIFIED** |
-| DRV.4 | Pull-up resistance `R_ON,P` | ≤ 10 Ω at N0; ≤ 20 Ω every point | ≤ 5.6 Ω at N0 | `OUT` forced to `VDDH`/2, `IN` high: (`VDDH` − `V_OUT`)/`I_OUT` | **RATIFIED** |
-| DRV.5 | Pull-down resistance `R_ON,N` | ≤ 10 Ω at N0; ≤ 20 Ω every point | ≤ 6.3 Ω at N0 | `OUT` forced to `VDDH`/2, `IN` low: `V_OUT`/`I_OUT` | **RATIFIED** |
+| DRV.2 | Peak source current `I_PK,SRC` | ≥ 0.30 A at N0; ≥ 0.15 A every point | ≥ 0.45 A at N0 | `OUT` held at 0 V, `IN` rising, UVLO released | proposed |
+| DRV.3 | Peak sink current `I_PK,SNK` | ≥ 0.25 A at N0; ≥ 0.12 A every point | ≥ 0.40 A at N0 | `OUT` held at `VDDH`, `IN` falling | proposed |
+| DRV.4 | Pull-up resistance `R_ON,P` | ≤ 10 Ω at N0; ≤ 20 Ω every point | ≤ 5.6 Ω at N0 | `OUT` forced to `VDDH`/2, `IN` high: (`VDDH` − `V_OUT`)/`I_OUT` | proposed |
+| DRV.5 | Pull-down resistance `R_ON,N` | ≤ 10 Ω at N0; ≤ 20 Ω every point | ≤ 6.3 Ω at N0 | `OUT` forced to `VDDH`/2, `IN` low: `V_OUT`/`I_OUT` | proposed |
 | TIM.1 | Propagation delay `t_pd` | ≤ 25 ns at N0; ≤ 50 ns every point | ≤ 15 ns; ≤ 30 ns | `IN` 50 % to `OUT` 50 %, both edges; `IN` edges 1 ns, 100 kHz, 50 % duty | proposed |
 | TIM.2 | Rise time `t_r` | ≤ 20 ns at N0; ≤ 40 ns every point | ≤ 12 ns; ≤ 24 ns | `OUT` 10 %…90 % of `VDDH`, into `C_LOAD` | proposed |
 | TIM.3 | Fall time `t_f` | ≤ 20 ns at N0; ≤ 40 ns every point | ≤ 12 ns; ≤ 24 ns | as TIM.2 | proposed |
@@ -261,9 +264,9 @@ thresholds of `nfet_g5v0d10v5` [W1] and the BSIM temperature term
 | cold-high to hot-low ratio | (0.933 + 0.10)/(0.711 − 0.14) = 1.81 |
 | ratio the window allows | 4.30/3.60 = 1.19 |
 
-A release level proportional to a threshold, centred at 3.95 V, lands at
-4.96 V on the cold high-threshold corner — 0.46 V above the low line — and at
-2.74 V on the hot low-threshold corner. A stack of threshold elements scales
+A release level proportional to a threshold, centred at 4.00 V, lands at
+5.03 V on the cold high-threshold corner — 0.53 V above the low line — and at
+2.78 V on the hot low-threshold corner. A stack of threshold elements scales
 the same way (gf180 record 0023 measured no improvement). The trip level must
 therefore come from a reference whose voltage does not derive from a MOS
 threshold or gate-source voltage.
@@ -336,7 +339,7 @@ The options, recommendations and evidence are in
 3. **Any-corner timing factor.** The 2× step from N0 to any-point bounds is an
    estimate from the published corner spread and the models' temperature
    terms. Issue #2's first full-grid run replaces it through a decision record.
-   **Open: the first full-grid run (#27, #7) settles it by decision record; TIM.1…TIM.3 stay `proposed`.**
+   **Open: the first full-grid run (#27, #7) settles it by decision record; TIM.1…TIM.3, and DRV.2…DRV.5 with their any-point factor of two, stay `proposed`.**
 4. **Provisional bounds:** DT.1, ST.1, TIM.4, the upper bound of UVL.2, UVL.7,
    FS.2, SOA.3, SOA.4, AREA.1, AREA-EFF.
    **Open: each row stays `proposed` until the event in DR-0003 D1 (#4, #5, #7, #8, a recorded area derivation or layout, a first `klt economy` run).**

@@ -11,7 +11,8 @@
 This record changes no existing row's bound value and no stimulus waveform. It
 changes how three rows are graded and at which points the legacy model set
 runs, and it adds one `proposed` row, SOA.4 (D4), in answer to the EE reviews
-at `74f3e63` and `aa5e976`. Where D4 says so it supersedes parts of [DR-0001](DR-0001-target-spec.md) D4 and D6. It
+at `74f3e63` and `aa5e976`. After the review at `c698d02`, DRV.2…DRV.5 are
+no longer put forward. Where D4 says so it supersedes parts of [DR-0001](DR-0001-target-spec.md) D4 and D6. It
 supersedes no decision of [DR-0002](DR-0002-soa3-power-down.md). An agent prepared it; it ratifies
 nothing by itself. A status of `RATIFIED` here or in the files it covers takes
 effect only when that head has passed the EE review, the market review, the
@@ -39,8 +40,8 @@ A row is put forward when its value does not wait on an open item and is not
 marked provisional. A row is marked whole: where one bound of a row is open,
 the row stays `proposed`, so that no half of it can be read as settled.
 
-**Put forward for ratification (23 rows):** SUP.1, SUP.2, SUP.3, IN.1, IN.2,
-IN.3, DRV.1, DRV.2, DRV.3, DRV.4, DRV.5, UVL.1, UVL.3, UVL.4, UVL.5, UVL.6,
+**Put forward for ratification (19 rows):** SUP.1, SUP.2, SUP.3, IN.1, IN.2,
+IN.3, DRV.1, UVL.1, UVL.3, UVL.4, UVL.5, UVL.6,
 UVL.8, FS.1, IQ.1, IQ.2, SOA.1, SOA.2, LT.1.
 
 With them go the text that defines how they are read: §1 (interface), §2 (grid,
@@ -50,11 +51,12 @@ definitions and pass rules of §5 and the controls of §6. A §6 pass rule that 
 budget table is a design allocation, not a bound. Stretch values are goals and
 take their row's status.
 
-**Left `proposed` (14 rows):**
+**Left `proposed` (18 rows):**
 
 | Row | Why | What settles it |
 |---|---|---|
 | TIM.1, TIM.2, TIM.3 | any-point bounds rest on the 2× estimate (item 3) | the first full-grid run (#27 output stage alone, #7 integrated driver), then a decision record |
+| DRV.2, DRV.3, DRV.4, DRV.5 | any-point bounds rest on the same factor of two from N0 as item 3 | the first full-grid forced-output run (#27, #7), then a decision record |
 | TIM.4 | provisional | #7's 45-point record |
 | DT.1, ST.1 | provisional | #7's 45-point record and #8's Monte Carlo |
 | UVL.2 | upper bound (350 mV) provisional | the supervisor's 45-point record (#5) and #8 |
@@ -93,8 +95,14 @@ is reachable at that point. It says nothing about the other 44.
 **Item 3, the 2× any-point timing factor: open.**
 Settled by the first full-grid run, through a decision record. The spec named
 issue #2 for that run; #2 closed without one, and #27 and #7 now carry it.
-DRV.2…DRV.5 also have any-point bounds a factor of two from N0. They are not
-timing bounds and are put forward; the reviews should confirm that.
+DRV.2…DRV.5 also have any-point bounds a factor of two from N0, so D1's
+whole-row rule keeps them `proposed` too, N0 halves included. The EE review at
+`c698d02` estimated the N0 to `ss`, 125 °C, 4.50 V derating by hand at 1.7 to
+2.0×: the factor sits at its own bound with no margin. That estimate is not a
+record. Rejected: putting the four rows forward with the estimate recorded,
+which would ratify a bound with no shown margin; splitting each row to ratify
+the N0 half, which D1 rejects. The N0 record (0.658 A, 0.599 A) does not
+settle the any-point half.
 
 **Item 4, provisional bounds: open, all ten.**
 DT.1, ST.1, TIM.4, UVL.2 (upper), UVL.7, FS.2, SOA.3, SOA.4, AREA.1 and AREA-EFF. Options for
@@ -176,6 +184,29 @@ a `VDDL`-domain node, UVLO bench or layout on `main` motivates these:
 8. **AREA.1 left `proposed` (D1).** Rejected: writing a derivation now; there
    is no floorplan to derive it from.
 
+The EE review at head `c698d02` requested changes a third time (its drive-row
+finding is in D2 item 3):
+
+9. **SOA.2's exception is one ceiling, not a bound per node: a stated
+   divergence.** `2AMLogic/gf180-gate-driver` gives each of its oxide-overshoot
+   exceptions its own numeric bound and declines the foundry's duty-cycle
+   (TDDB) overshoot allowance [G1 of the spec]. SOA.2 instead applies one
+   1.98 V ceiling, SUP.1's maximum, to every difference between
+   `VDDL`-referenced nodes, switching nodes included, on model validity [W1]
+   alone. It relies on no duty-cycle allowance and grants nothing above the
+   rail maximum. It is not bounded per node because `main` has no
+   `VDDL`-domain circuit and so no node list or measurement to set such bounds
+   from. The first `VDDL`-domain circuit record can narrow it by a new record.
+10. **No second source for the statistical UVLO rules.** Point 2 drops the
+    legacy cross-check for UVL.3 and the UVL.1 floor and nothing replaces it.
+    Both rest on the continuous set alone, whose PMOS threshold-mismatch
+    coefficient SkyWater labels "estimated" (spec §3.3). NC-5 shows mismatch is
+    live, not that the coefficient is right. Rejected: a scaled-coefficient
+    sensitivity leg, since no source says what factor to scale by. Silicon
+    settles it.
+11. **§5 reference arithmetic** is restated at point 4's 4.00 V centre (5.03 V
+    cold, 2.78 V hot). The conclusion is unchanged.
+
 ## Recorded misses against rows in scope
 
 - **SOA.1, put forward, is not met at the HH point.** At `tt`, 27 °C, 5.50 V
@@ -196,6 +227,6 @@ fall), not the ±0.20 V values, which stay `proposed`. Fixing the window before
 
 ## Consequences
 
-- Records graded against the 23 rows need no re-grading unless a later record
+- Records graded against the 19 rows need no re-grading unless a later record
   supersedes a row.
-- Records graded against the 14 `proposed` rows may have to be graded again.
+- Records graded against the 18 `proposed` rows may have to be graded again.
