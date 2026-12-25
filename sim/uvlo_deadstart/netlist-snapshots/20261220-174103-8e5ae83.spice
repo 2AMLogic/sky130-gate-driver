@@ -1,0 +1,17 @@
+* Frozen netlist snapshot for record 20261220-174103-8e5ae83
+* sha256     : 6666cd6ace993f82937c6b2f32eaa455a11dfb75bb1512969cda0fd7a09a60fa
+* This is a verbatim copy taken at record time. Do not edit.
+* uvlo dead-start bench (spec UVL.8, NC-2 dead-start variant): VDDH steps to
+* 3.5 V, below the release level at every corner, with the reference in its
+* zero-current state (NB at the rail: every PMOS source and the tail off, NA
+* and N1 at 0), its pnp emitters left at 0.6 V, and the comparator at X = 0;
+* holds 2 ms; then ramps at 1 V/ms to 5.5 V and back to 0. The transient
+* starts from these initial conditions (uic), not from an operating point.
+* Harness fragment, as sim/uvlo/testbench/uvlo_tb.spice.
+VVH VDDH GND PWL(0 3.5 2m 3.5 4m 5.5 6m 0)
+XU VDDH GND EN uvlo
+XD VDDH EN VDDH GND OUT output_stage
+CLOAD OUT GND 1n
+.ic v(xu.nb)=3.5 v(xu.q)=3.5 v(xu.xl)=3.5 v(xu.nen)=3.5
++ v(xu.tm)=1.2811 v(xu.tap)=1.1073 v(xu.a)=0.6 v(xu.e2)=0.6 v(xu.e3)=0.6 v(xu.vr)=1.0
++ v(xu.dd)=0 v(xu.n1)=0 v(xu.na)=0 v(xu.ct)=0 v(xu.x)=0

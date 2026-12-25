@@ -18,6 +18,8 @@ known answers.
 | `tests/` | Hermetic `unittest` suites on synthetic waveforms. No ngspice, no PDK, no `klt`. |
 | `harness/output_stage.py` | Output-stage component bench driver (issue #6): inlines the DUT netlist, exports traces, and derives DT.1 dead time (`gate_dead_time`), ST.1 shoot-through charge, timing, hold-low, forced-output drive and terminal SOA from them with the `gate_driver` extractors. |
 | `output_stage/`, `output_stage_forced/`, `output_stage_nc3/` | the output-stage benches (manifest, fragment) and their append-only `records/`; `design/output_stage.md` reads them. |
+| `harness/uvlo.py` | UVLO-supervisor component bench driver (issue #5): inlines the UVLO DUT and the output stage as its load, exports traces, and derives the UVL thresholds, hold-low, low-line, quiescent-current, pnp-validity and SOA measurements with the `gate_driver` extractors. Runs one point locally (`run`) or the grid as a `klt sim` decks request on the batch fleet (`grid`); holds the offset-gain table the design notes read. |
+| `uvlo/`, `uvlo_deadstart/` | the UVLO ramp bench (spec section 5) and its dead-start variant (UVL.8): manifests, fragments and their append-only `records/`, each grid record with the fleet's `klt sim` report beside the decks and logs; `design/uvlo.md` reads them. |
 
 ## Running the hermetic checks
 
@@ -47,6 +49,14 @@ to check the N0 point (tt, 27 °C, 5.00 V). To record the same run, replace
 `--corners`, `--temps` and `--supplies` each accept one local override.
 Submit multi-point grids with `klt sim --wait-for-capacity 600`. Both local
 modes evaluate the manifest limits and exit with status 1 for a failed check.
+
+The UVLO benches take the same `run` form (`python3 -m harness.uvlo run
+uvlo --no-write`). Their grid is `python3 -m harness.uvlo grid uvlo`: it
+composes one portable deck per point of the manifest's full matrix
+(`--dry-run` stages and validates them), submits them as a single `klt sim`
+decks request with `--wait-for-capacity 600` and the PDK revision gate, and
+records the grid with the fleet's report in the evidence bundle. Nothing of
+a grid runs on the submitting host.
 
 ## Waveform input contract
 
