@@ -1,7 +1,7 @@
 # DR-0001: Target specification for the 5 V gate driver
 
 - **Status**: RATIFIED in part, for the rows DR-0003 D1 lists; its decisions
-  on every other row remain proposed
+  on every other row remain proposed. DR-0003 D4 supersedes parts of D4 and D6
 - **Date**: 2026-12-19
 - **Author**: Builder agent, issue #1
 - **Decides**: every row of [`spec/target-spec.md`](../target-spec.md)

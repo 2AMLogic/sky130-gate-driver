@@ -2,7 +2,7 @@
 
 **Status: RATIFIED in part.** Only the rows marked **RATIFIED** in the §4
 table are ratified, with §1, §2, the SOA.1 and SOA.2 rules of §3.4, the §5
-definitions and the §6 controls that say how they are read. **Every row marked
+definitions and pass rules, and the §6 controls that say how they are read. **Every row marked
 `proposed` is not ratified**, and no number in it is a limit anyone may cite.
 A §6 pass rule that quotes a `proposed` row's number is `proposed` too. The
 scope is set by
@@ -71,9 +71,12 @@ their `_mm` forms), ngspice 47 or later. The same build ships a second,
 legacy binned model set (`libs.tech/ngspice/sky130.lib.spice`) that disagrees
 with the first for the 5 V devices (§3.3), so a record names the library file,
 its SHA-256, the section and the `SOURCES` line it ran against. The UVLO
-threshold rows (UVL.1…UVL.3) have to hold on both sets: the legacy library is
-run at the 15 process × temperature points too, and a divergence is recorded
-as a finding, not averaged away.
+threshold levels of UVL.1 and UVL.2 have to hold on both sets: the legacy
+library is run with mismatch off at the 15 process × temperature points too,
+and a divergence is recorded as a finding, not averaged away. UVL.3 and
+UVL.1's statistical floor (§5) are graded on the continuous set only: the
+legacy set gives the 5 V devices no threshold mismatch (§3.3), so a 3-sigma
+figure from it would omit the term §5 calls the live risk.
 
 ## 3. Device safe-operating-area mapping
 
@@ -132,8 +135,15 @@ are not ratified (its power-down test window is, through DR-0002).
 | ID | Rule | Bound | Basis |
 |---|---|---|---|
 | SOA.1 | every `*_g5v0d10v5` terminal, in every analysis | `VGS` and `VGD` magnitudes ≤ 5.5 V; `VDS` ≤ 11.0 V; `VBS` ≤ 5.5 V | model validity [W1] |
-| SOA.2 | every `*_01v8` terminal, in every analysis | `VGS`, `VGD`, `VDS` and `VBS` magnitudes ≤ 1.95 V, except nodes that only track the `VDDL` rail, which may reach 1.98 V | model validity [W1]; the 30 mV rail-tracking excess is a bounded exception (§7, item 1) |
+| SOA.2 | every `*_01v8` terminal, in every analysis | `VGS`, `VGD`, `VDS` and `VBS` magnitudes ≤ 1.95 V, except that a difference between two `VDDL`-referenced nodes (below) may reach 1.98 V | model validity [W1]; the 30 mV excess is a bounded exception (§7, item 1) |
 | SOA.3 | any `VDDH`-domain node | not above `VDDH` + 0.20 V nor below −0.20 V | provisional |
+
+**`VDDL`-referenced nodes (SOA.2).** `IN`, `VDDL`, `GND` and every node of
+the `VDDL` domain whose logic levels are `GND` and `VDDL`, whether it is
+static or switches full-swing. At the HH point an ordinary `*_01v8` gate
+therefore sees `VDDL` = 1.98 V, 30 mV past model validity. A difference above
+1.98 V is a violation, overshoot included, and so is one above 1.95 V that
+involves any other node.
 
 SOA.1 holds at DC by construction: `VDDH,max` equals the 5.5 V gate limit, so
 the output stage's gate terminals have no margin at the HH point and any
@@ -172,9 +182,9 @@ evidence-backed change, are in
 | TIM.4 | Delay mismatch: `t_pd,LH` minus `t_pd,HL`, absolute | ≤ 5 ns at N0; ≤ 10 ns every point | — | provisional: PWM duty fidelity | proposed |
 | DT.1 | Break-before-make dead-time `t_DT` | ≥ 2 ns, every point and every MC sample | — | provisional: between the output devices' gate drives crossing 50 % of `VDDH` | proposed |
 | ST.1 | Shoot-through charge `Q_ST` | ≤ 0.25 nC per edge, every point and every MC sample | ≤ 0.10 nC | provisional (5 % of a 5 nC load charge): charge drawn from `VDDH` during one `OUT` edge beyond the load charge | proposed |
-| UVL.1 | UVLO rising threshold `V_UVLO,R` | 3.6…4.3 V, every point | — | §5 | **RATIFIED** |
+| UVL.1 | UVLO rising threshold `V_UVLO,R` | 3.6…4.3 V, every point | — | §5 pass rules | **RATIFIED** |
 | UVL.2 | UVLO hysteresis `V_HYS` | ≥ 150 mV, every point; ≤ 350 mV so that `V_UVLO,F` ≥ 3.25 V | — | `V_UVLO,R` − `V_UVLO,F`; the upper bound is provisional | proposed |
-| UVL.3 | Statistical ceiling | `V_UVLO,R`: mean + 3·`sigma_upper` ≤ 4.40 V at every point | — | 200 MC runs per point; 100 mV below the 4.50 V low line | **RATIFIED** |
+| UVL.3 | Statistical ceiling | `V_UVLO,R`: mean + 3·`sigma_upper` ≤ 4.40 V at every point | — | 200 MC runs per point, continuous set (§2); 100 mV below the 4.50 V low line | **RATIFIED** |
 | UVL.4 | No lock-out at low line | at `VDDH` = 4.50 V, `IN` high drives `OUT` ≥ 0.9·`VDDH`, every point and every MC sample | — | the cold low-line failure this spec exists to prevent | **RATIFIED** |
 | UVL.5 | Held low under UVLO | `OUT` < 0.2 V while `VDDH` is below the release level, `IN` high | — | NC-2 | **RATIFIED** |
 | UVL.6 | UVLO response `t_UVLO` | ≤ 500 ns, every point | ≤ 250 ns | `VDDH` steps from the point's level to `V_UVLO,F` − 0.3 V in 10 ns; from the crossing to `OUT` < 0.5 V | **RATIFIED** |
@@ -204,6 +214,24 @@ at the grid point's level. `V_UVLO,R` is the rising-rail level at which `OUT`
 first exceeds 0.5 V; `V_UVLO,F` the falling-rail level at which it drops back.
 The slow ramp makes the threshold quasi-static; dynamic error stays in UVL.6.
 
+**Pass rules for the threshold rows.** `sigma_upper` is §2's.
+
+| Row | Runs | Pass rule, on `V_UVLO,R`, at each point |
+|---|---|---|
+| UVL.1 | mismatch off: all 45 points on the continuous set, the 15 process × temperature points on the legacy set | 3.60 V ≤ `V_UVLO,R` ≤ 4.30 V |
+| UVL.1, statistical floor | 200 MC runs, continuous set | mean − 3·`sigma_upper` ≥ 3.60 V |
+| UVL.3 | the same 200 MC runs | mean + 3·`sigma_upper` ≤ 4.40 V |
+
+Single MC samples are not graded against UVL.1's 3.6…4.3 V; UVL.4 still
+grades every sample at the low line.
+
+**Why the floor is 3.60 V.** It keeps `OUT` from releasing while the external
+FET would be under-driven, since `OUT` can swing no higher than `VDDH`. No
+device limit fixes the number and this spec names no external FET: 3.60 V is a
+design choice, 0.4 V below the typical 4 V threshold of the three drivers in
+§8. It does not promise that a given FET is fully enhanced at release, and the
+drive rows are specified only over SUP.2 (4.50…5.50 V).
+
 **Why the ceiling is 4.50 V.** `VDDH` may legitimately sit at 4.50 V. If the
 release level reaches it, the block stays locked out at a legal operating
 point and the switch never turns on. `2AMLogic/gf180-gate-driver` measured
@@ -231,24 +259,29 @@ threshold or gate-source voltage.
 
 **A budget that closes.** On gf180mcu, a `Vbe`/`dVbe` reference held its
 falling-trip level within 91 mV over 15 corners and released no higher than
-3.988 V (record 0024) — about ±1.3 %, where this budget needs ±6.3 %. That is
+3.988 V (record 0024) — about ±1.3 %, where this budget needs ±5.0 %. That is
 the class of reference this spec expects; the sky130 result has to be
 measured. The budget the design has to fit inside:
 
 | Element | Allocation, rising threshold |
 |---|---|
-| nominal target | 3.95 V |
-| process and temperature, nominal runs | ±0.25 V → 3.70…4.20 V (inside UVL.1's 3.6…4.3 V) |
+| nominal target | 4.00 V |
+| process and temperature, mismatch-off runs | ±0.20 V → 3.80…4.20 V (inside UVL.1's 3.6…4.3 V) |
 | mismatch, 3·`sigma_upper` at any point | ≤ 0.20 V |
+| statistical floor (UVL.1) | ≥ 3.60 V |
 | statistical ceiling (UVL.3) | ≤ 4.40 V, 100 mV under the low line |
 
-**Mismatch is the live risk.** The budget allows a per-point standard
-deviation of at most 67 mV at the trip point. The same gf180 candidate failed
+**Mismatch is the live risk.** The allowed spread follows the design's own
+trip level: at each point, 3·`sigma_upper` ≤ min(4.40 V − mean, mean − 3.60 V).
+With `sigma_upper = s·1.0904`, a mean within 3.80…4.20 V and the 0.20 V
+allocation give a measured standard deviation `s` of at most 61 mV; at a mean
+of 3.70 V or 4.30 V the limit is 30 mV. The same gf180 candidate failed
 there (record 0025: 0.47…0.57 V per corner) because a loop-amplifier offset
 was amplified about ten times before it reached the trip point. Any reference
 proposal here carries an offset-gain table — every offset source and its gain
 to the trip point — and the design review checks the root-sum-square against
-67 mV before a Monte Carlo run is spent.
+that limit, taken at the design's nominal trip level at each point, before a
+Monte Carlo run is spent.
 
 **Start-up.** A `Vbe`/`dVbe` core has a zero-current state in which the output
 is released (gf180 record 0026). UVL.8 makes the safe state independent of
@@ -299,7 +332,7 @@ The options, recommendations and evidence are in
 5. **Two model sets, one build.** They disagree on 5 V-device corner order and
    on mismatch structure (§3.3). §2 requires the UVLO thresholds to hold on
    both; the reviews should confirm that is the right call.
-   **Resolved: both sets required (DR-0003 D2; §3.3, DR-0001 A.2).**
+   **Resolved: both sets required for the threshold levels (UVL.1, UVL.2); UVL.3 on the continuous set only (DR-0003 D2; §3.3, DR-0001 A.2).**
 6. **Published versus modeled drive.** The e-test table and the installed
    models differ 2.8× on saturation current (§3.3). Sizing follows the models;
    silicon would decide.
