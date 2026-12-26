@@ -209,7 +209,35 @@ class MeasureTest(unittest.TestCase):
                         for instance in ost.INSTANCES["output_stage"]
                     })
 
-    def test_a_malformed_sample_fails_the_row_and_restores_the_device_table(self):
+    def test_an_overlapping_capacitor_row_does_not_change_the_base_row(self):
+        """A ``base`` row measured while a capacitor row is mid-measurement
+        counts only its own devices. ``xdrv.gnb`` is planted at -1 V so that
+        the capacitor's extra terminals would add SOA.1 violations."""
+        lines = timing_trace().splitlines()
+        fields = lines[31].split()
+        fields[lines[0].split().index("v(xdrv.gnb)")] = "-1.0"
+        lines[31] = " ".join(fields)
+        checks = load(SIM_DIR / "output_stage").checks
+        read_wrdata = ost.read_wrdata
+        with tempfile.TemporaryDirectory() as scratch:
+            traces = Path(scratch)
+            (traces / "0.dat").write_text("\n".join(lines) + "\n")
+            alone = {name: sweep.measure(traces, name, 5.0, checks) for name in ("base", "cvddh40")}
+            overlapping = []
+
+            def read_after_base(path):
+                # Runs the base row in the middle of the capacitor row.
+                with mock.patch.object(ost, "read_wrdata", read_wrdata):
+                    overlapping.append(sweep.measure(traces, "base", 5.0, checks))
+                return read_wrdata(path)
+
+            with mock.patch.object(ost, "read_wrdata", read_after_base):
+                capacitor = sweep.measure(traces, "cvddh40", 5.0, checks)
+        self.assertGreater(alone["cvddh40"]["soa1_violations"], alone["base"]["soa1_violations"])
+        self.assertEqual(overlapping, [alone["base"]])
+        self.assertEqual(capacitor, alone["cvddh40"])
+
+    def test_a_malformed_sample_fails_the_row_and_leaves_the_device_table(self):
         unit = "cvddh40__tt_27c_5.00v"
         lines = timing_trace().splitlines()
         fields = lines[30].split()

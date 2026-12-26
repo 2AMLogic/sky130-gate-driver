@@ -235,15 +235,10 @@ def measure(traces_dir: Path, name: str, supply: float, checks: dict[str, dict])
     """
     gate_limit = ost.LIMITS_5V["gs"]
     cap = POINTS[name][1]
-    saved = ost.TRANSISTORS
-    if cap:
-        ost.TRANSISTORS = saved + (("MCGNB", "GNB", cap[0], cap[0], cap[0]),)
-    try:
-        t, traces = ost.read_wrdata(traces_dir / "0.dat")
-        m = ost.evaluate_traces(SLUG, t, traces, supply)
-        table = [d for instance in ost.INSTANCES[SLUG] for d in ost.devices(SLUG, instance)]
-    finally:
-        ost.TRANSISTORS = saved
+    extra = (("MCGNB", "GNB", cap[0], cap[0], cap[0]),) if cap else ()
+    t, traces = ost.read_wrdata(traces_dir / "0.dat")
+    m = ost.evaluate_traces(SLUG, t, traces, supply, extra)
+    table = [d for instance in ost.INSTANCES[SLUG] for d in ost.devices(SLUG, instance, extra)]
 
     def outside(node: str, k: int) -> float:
         """How far ``node`` at sample ``k`` lies beyond its own rail, volts."""
