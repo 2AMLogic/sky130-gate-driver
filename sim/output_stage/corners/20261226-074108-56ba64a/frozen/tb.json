@@ -1,0 +1,159 @@
+{
+  "name": "output_stage",
+  "netlist": "output_stage_tb.spice",
+  "description": "Break-before-make pre-driver and 5 V push-pull output stage: TIM.1 edge train into 1.0 nF (t_pd both edges, t_r, t_f), DT.1 dead time, ST.1 per-edge shoot-through charge, hold-low with EN low, EN edges, and terminal SOA on every DUT device.",
+  "claim": "At N0 the output stage meets the proposed N0 column of spec/target-spec.md: t_pd <= 25 ns, t_r and t_f <= 20 ns into 1.0 nF, dead time >= 2 ns with no gate-drive overlap, Q_ST <= 0.25 nC per edge, OUT < 0.2 V with EN low for IN high and toggling, and no DUT terminal outside SOA.1 or SOA.3.",
+  "netlist_provenance": "schematic",
+  "nominal_supply_v": 5.0,
+  "supply_tolerance": 0.1,
+  "temperatures_c": [
+    -40,
+    27,
+    125
+  ],
+  "corners": [
+    "mos"
+  ],
+  "options": [
+    "method=gear"
+  ],
+  "analyses": [
+    "set wr_singlescale",
+    "set wr_vecnames",
+    "save all @m.xdrv.xmp1.msky130_fd_pr__pfet_g5v0d10v5[id] @m.xdrv.xmp2.msky130_fd_pr__pfet_g5v0d10v5[id] @m.xdrv.xmn1.msky130_fd_pr__nfet_g5v0d10v5[id] @m.xdrv.xmn2.msky130_fd_pr__nfet_g5v0d10v5[id] @m.xenr.xmp1.msky130_fd_pr__pfet_g5v0d10v5[id] @m.xenr.xmp2.msky130_fd_pr__pfet_g5v0d10v5[id] @m.xenr.xmn1.msky130_fd_pr__nfet_g5v0d10v5[id] @m.xenr.xmn2.msky130_fd_pr__nfet_g5v0d10v5[id]",
+    "tran 0.2n 22u 0 0.2n",
+    "let ip_xdrv = @m.xdrv.xmp1.msky130_fd_pr__pfet_g5v0d10v5[id] + @m.xdrv.xmp2.msky130_fd_pr__pfet_g5v0d10v5[id]",
+    "let in_xdrv = @m.xdrv.xmn1.msky130_fd_pr__nfet_g5v0d10v5[id] + @m.xdrv.xmn2.msky130_fd_pr__nfet_g5v0d10v5[id]",
+    "let ip_xenr = @m.xenr.xmp1.msky130_fd_pr__pfet_g5v0d10v5[id] + @m.xenr.xmp2.msky130_fd_pr__pfet_g5v0d10v5[id]",
+    "let in_xenr = @m.xenr.xmn1.msky130_fd_pr__nfet_g5v0d10v5[id] + @m.xenr.xmn2.msky130_fd_pr__nfet_g5v0d10v5[id]"
+  ],
+  "measure": {
+    "t_pd_s": "0",
+    "t_pd_lh_s": "0",
+    "t_pd_hl_s": "0",
+    "t_pd_mismatch_s": "0",
+    "t_r_s": "0",
+    "t_f_s": "0",
+    "out_high_v": "0",
+    "out_low_v": "0",
+    "en_t_pd_s": "0",
+    "en_t_pd_lh_s": "0",
+    "en_t_pd_hl_s": "0",
+    "en_t_pd_mismatch_s": "0",
+    "en_t_r_s": "0",
+    "en_t_f_s": "0",
+    "en_out_high_v": "0",
+    "en_out_low_v": "0",
+    "t_dt_min_s": "0",
+    "gate_overlap_count": "0",
+    "q_st_lh_c": "0",
+    "q_st_hl_c": "0",
+    "q_rise_frac_min": "0",
+    "q_rise_frac_max": "0",
+    "q_fall_frac_min": "0",
+    "q_fall_frac_max": "0",
+    "out_peak_en0_v": "0",
+    "hold_low_violations": "0",
+    "soa_violations": "0",
+    "soa_rail_violations": "0"
+  },
+  "checks": {
+    "t_pd_s": {
+      "max": 2.5e-08,
+      "description": "TIM.1: data input 50 % to OUT 50 %, worst edge, <= 25 ns at N0"
+    },
+    "t_r_s": {
+      "max": 2e-08,
+      "description": "TIM.2: OUT 10 % to 90 % of VDDH into 1.0 nF <= 20 ns at N0"
+    },
+    "t_f_s": {
+      "max": 2e-08,
+      "description": "TIM.3: OUT 90 % to 10 % of VDDH into 1.0 nF <= 20 ns at N0"
+    },
+    "t_pd_mismatch_s": {
+      "max": 5e-09,
+      "description": "TIM.4: |t_pd,LH - t_pd,HL| <= 5 ns at N0"
+    },
+    "t_dt_min_s": {
+      "min": 2e-09,
+      "description": "DT.1: break-before-make dead time between the output gate drives crossing 50 % of VDDH >= 2 ns"
+    },
+    "gate_overlap_count": {
+      "max": 0,
+      "description": "NC-3: the two output gate drives never overlap (no transition with negative dead time)"
+    },
+    "q_st_lh_c": {
+      "max": 2.5e-10,
+      "description": "ST.1: shoot-through charge per rising OUT edge <= 0.25 nC"
+    },
+    "q_st_hl_c": {
+      "max": 2.5e-10,
+      "description": "ST.1: shoot-through charge per falling OUT edge <= 0.25 nC"
+    },
+    "out_high_v": {
+      "min": 4.05,
+      "description": "XDRV (data path): OUT high level with EN high >= 0.9 * lowest VDDH (4.50 V)"
+    },
+    "out_low_v": {
+      "max": 0.2,
+      "description": "XDRV (data path): OUT low level < 0.2 V"
+    },
+    "out_peak_en0_v": {
+      "max": 0.2,
+      "description": "Hold-low: peak OUT with EN at 0 V, IN high and toggling, < 0.2 V (spec UVL.5 / NC-1 bound)"
+    },
+    "hold_low_violations": {
+      "max": 0,
+      "description": "gate_driver.hold_low_check on OUT with EN at 0 V over the whole trace, 0.2 V bound"
+    },
+    "soa_violations": {
+      "max": 0,
+      "description": "gate_driver.soa_check on every DUT terminal over the whole transient: SOA.1 VGS, VGD, VBS <= 5.5 V and VDS <= 11.0 V"
+    },
+    "soa_rail_violations": {
+      "max": 0,
+      "description": "SOA.3: no VDDH-domain node above VDDH + 0.20 V nor below -0.20 V"
+    },
+    "q_rise_frac_min": {
+      "min": 0.98,
+      "description": "Minimum pull-up charge / (C_LOAD * VDDH) across all rising edges (2 % tolerance)"
+    },
+    "q_rise_frac_max": {
+      "max": 1.02,
+      "description": "Maximum pull-up charge / (C_LOAD * VDDH) across all rising edges (2 % tolerance)"
+    },
+    "q_fall_frac_min": {
+      "min": 0.98,
+      "description": "Minimum pull-down charge / (C_LOAD * VDDH) across all falling edges (2 % tolerance)"
+    },
+    "q_fall_frac_max": {
+      "max": 1.02,
+      "description": "Maximum pull-down charge / (C_LOAD * VDDH) across all falling edges (2 % tolerance)"
+    },
+    "en_out_high_v": {
+      "min": 4.05,
+      "description": "XENR (enable path): OUT high level with EN high >= 0.9 * lowest VDDH (4.50 V)"
+    },
+    "en_out_low_v": {
+      "max": 0.2,
+      "description": "XENR (enable path): OUT low level < 0.2 V"
+    }
+  },
+  "evidence": {
+    "record_kind": "corner-matrix",
+    "extra": {
+      "DUT": "design/output_stage.spice, subckt output_stage: the klt netlist export of design/output_stage.sch (sha256 in 'DUT sha256')",
+      "Stimulus": "IN (XDRV) and EN (XENR) 100 kHz, 50 % duty, 1 ns edges; XENT: EN at 0 V with IN toggling; every OUT loaded with an ideal 1.0 nF (DRV.1)",
+      "Dead time": "DT.1 uses GN and GP crossings at 50 % of VDDH for XDRV (data) and XENR (enable). The minimum dead time and total overlap count cover all transitions from both instances.",
+      "Shoot-through": "ST.1 per edge by gate_driver.shoot_through_charge on the output devices' drain currents, window from 2 ns before the input edge to 10 ns after OUT settles",
+      "SOA limits": "sky130_fd_pr__*_g5v0d10v5: VGS, VGD, VBS 5.5 V, VDS 11.0 V (SOA.1); every DUT node within VDDH +/- 0.20 V (SOA.3)",
+      "Timing and output levels": "TIM.1–4 and out_high_v / out_low_v use the XDRV data path. The en_ measurements use XENR with IN held high. Charge extrema include every edge from both instances."
+    },
+    "notes": [
+      "Every measure entry is the literal 0: the derived values are computed by sim/harness/output_stage.py from the wrdata traces the retained deck exports after its analysis, and merged under these names before the limits are evaluated.",
+      "t_pd is read from this block's data input, the VDDH-domain output of the level shifter, at 50 % of VDDH; the level shifter's own delay belongs to #4 and the end-to-end TIM.1 number to #7.",
+      "Limits are the proposed N0 column of spec/target-spec.md; grid P45 and mismatch Monte Carlo evidence is downstream in #7 and #8.",
+      "Simulation options: method=gear. With ngspice's default trapezoidal integration the small internal nodes ring numerically at the fast gate-drive edges; gear gives the same timing without the ringing."
+    ]
+  }
+}

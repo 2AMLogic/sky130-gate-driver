@@ -10,8 +10,11 @@ selected sizing are linked from [the design note](../../design/output_stage.md).
 - **The design adopts `p1_8_p2_240`.** Reducing `MPP2` from 320 to 240 um
   lowers the HH peak from 5.6507 to 5.6304 V, with 111 SOA.1 readings in
   both cases. The full-duration N0 timing and forced-output benches pass,
-  with 2.719 ns minimum dead time at N0. A separate full-duration run at ff,
-  -40 C, 5.50 V measured 2.233 ns. Grid and mismatch margin remain open.
+  with 2.719 ns minimum dead time at N0. At ff, -40 C, 5.50 V, the
+  full-duration bench measured 2.233 ns with zero overlaps, 0.233 ns above
+  the proposed DT.1 floor. SOA.1 failed with 111 readings. The minimum dead
+  time across the full grid and under mismatch remains open.
+  [Cold-corner record](../output_stage/records/20261226-074108-56ba64a.md)
 - **SOA.1 at 5.50 V misses at all 37 design points.** There are 28 rows with
   111 violations, three with 115, and six with 117. The lowest worst reading
   is 5.5558 V (`MPX` 20 um, `MPP1` 16 um, `MPP2` 160 um), at 0.919 ns
@@ -225,7 +228,7 @@ a few millivolts of coupling elsewhere can still exceed SOA.1.
 | 5.5761 V | `MPX` 6, `MNX` 20 | SOA.1 at HH; cold DT.1 margin unknown |
 | 5.5821 V | `MPP1` 4 / `MPP2` 320 | TIM.4 at N0 (9.262 ns against 5 ns) |
 | 5.6012 V | `MPX` 4.5 | DT.1 (1.989 ns at ff, -40 C, 5.50 V) |
-| 5.6304 V | `MPP1` 8 / `MPP2` 240 (selected) | SOA.1 at HH; full-duration DT.1 is 2.233 ns at ff, -40 C, 5.50 V |
+| 5.6304 V | `MPP1` 8 / `MPP2` 240 (selected) | SOA.1 at HH. At ff, -40 C, 5.50 V the [full-duration bench measured 2.233 ns of dead time](../output_stage/records/20261226-074108-56ba64a.md). |
 | 5.6507 V | Original control (`MPX` 3, `MPP2` 320) | SOA.1 at HH; DT.1 is ≥ 2.66 ns in the six-condition probe |
 
 DT.1 limits wider `MPX` designs, TIM.4 limits weaker `MPP1` designs, and
@@ -242,6 +245,15 @@ DT.1 limits wider `MPX` designs, TIM.4 limits weaker `MPP1` designs, and
   deck's SHA-256, the fleet job id and the worker's PDK stamp.
 
 ## Reproduce
+
+Run the selected design's full-duration cold check from `sim/`.
+
+```
+python3 -m harness.output_stage run output_stage --corners ff --temps -40 --supplies 5.50 --no-write
+```
+
+The bench prints the dead time as `t_dt_min_s` in seconds and exits 1 for
+the recorded SOA.1 failure.
 
 From `sim/`, with `<dir>` under `output_stage_sweep/_build/`, which is
 git-ignored:

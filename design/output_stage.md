@@ -131,8 +131,10 @@ check.
 The [HH record](../sim/output_stage/records/20261226-071910-37886bd.md)
 covers the same bench at `VDDH` = 5.50 V, tt, 27 C. Timing, dead time
 (2.637 ns), charge and hold-low pass. **SOA.1 fails** with 111 device-terminal
-readings above 5.5 V. The worst reaches 5.630 V at `GNB` when `GP` rises,
-down from 5.651 V with the original 320 um `MPP2`. SOA.3 passes.
+readings above 5.5 V. SOA.3 passes. The compressed-stimulus sizing sweep
+measured the worst excursion at `GNB` when `GP` rises. Its HH peak fell
+from 5.6507 V with the original 320 um `MPP2` to 5.6304 V with 240 um.
+[HH sweep data](../sim/output_stage_sweep/results/20261226-8a84415eda0a/table.csv)
 
 The cause is the one spec section 3.4 names: `VDDH,max` equals the 5.5 V gate
 limit, so any overshoot on any internal node is outside model validity. With
@@ -145,10 +147,16 @@ to how SOA.1 or SOA.3 applies at HH requires a spec decision record.
 The [sizing sweep](../sim/output_stage_sweep/README.md) (#26) ran 37 design
 points at HH and N0. Its probe compared three designs at six PVT conditions.
 The selected point reduces `MPP2` from 320 to 240 um with `MPP1` at 8 um
-and `MPX` at 3 um. The sweep's HH peak drops from 5.6507 to 5.6304 V, and
-the full-duration N0 timing and forced-output records pass. A separate
-full-duration run at ff, -40 C, 5.50 V measured 2.233 ns of dead time.
-Full-grid and mismatch margin remain open.
+and `MPX` at 3 um. The full-duration N0 timing and forced-output benches
+pass. At N0 the resize costs 0.65 ns of minimum dead time (3.370 to
+2.719 ns). At HH it costs 0.64 ns (3.274 to 2.637 ns).
+
+At ff, -40 C, 5.50 V the full-duration bench measured 2.233 ns across the
+data and enable edges with zero overlaps. That leaves 0.233 ns above the
+proposed 2 ns DT.1 floor at this point. The same run recorded 111 SOA.1
+violations and zero SOA.3 violations. The minimum DT.1 margin over the
+full grid (#27) and under mismatch (#8) remains open.
+[Cold-corner record](../sim/output_stage/records/20261226-074108-56ba64a.md)
 
 - On an `IN` fall `GP` rises at 0.84 V/ns through `MPP1` in the original
   design. The ramp drives about 90 uA through the off-state drain-gate

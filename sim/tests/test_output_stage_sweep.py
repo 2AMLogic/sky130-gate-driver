@@ -45,6 +45,21 @@ class BaseControlTest(unittest.TestCase):
         committed = ost.read_dut()[0]
         self.assertEqual(sweep.variant(committed.decode(), "p1_8_p2_240").encode(), committed)
 
+    def test_selected_candidate_has_a_full_duration_cold_dead_time_record(self):
+        stage = SIM_DIR / "output_stage"
+        record = stage / "records" / "20261226-074108-56ba64a.md"
+        corner = "ff_-40c_5.50v"
+        deck = (stage / "corners" / record.stem / f"{corner}.spice").read_text()
+        dut, digest = ost.read_dut()
+        self.assertIn(dut.decode().rstrip("\n"), deck)
+        self.assertIn("tran 0.2n 22u 0 0.2n", deck)
+        body = record.read_text()
+        self.assertIn(f"**DUT sha256**: {digest}", body)
+        self.assertIn(f"`{corner}` ok:", body)
+        measured = _record_summary(record)
+        self.assertEqual(f"{float(measured['t_dt_min_s']) * 1e9:.3f}", "2.233")
+        self.assertEqual(float(measured["gate_overlap_count"]), 0)
+
 
 class CompressedStimulusTest(unittest.TestCase):
     def test_maps_edges_and_keeps_ramps(self):
