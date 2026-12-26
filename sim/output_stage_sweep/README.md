@@ -1,48 +1,32 @@
 # Output-stage `GNB` sizing sweep (issue #26)
 
-The committed tables of the sizing sweep that
-[`design/output_stage.md`](../../design/output_stage.md) cites for what sizing
-can and cannot do about the `GNB` overshoot that breaks SOA.1 at `VDDH` =
-5.50 V. They are exploratory comparisons on a compressed stimulus, read with
-the recorded bench's own extractors and limits. **They are not spec records**:
-the records under `sim/output_stage*/records/` remain the evidence of record,
-and the 45-point grid belongs to #27.
+The sizing sweep compares ways to reduce the `GNB` overshoot that breaks
+SOA.1 at `VDDH` = 5.50 V. The tables use a compressed stimulus and the
+output-stage bench's extractors. The full-duration bench records and the
+selected sizing are linked from [the design note](../../design/output_stage.md).
 
 ## Result
 
-- **SOA.1 at 5.50 V is a miss at every one of the 37 design points.** The
-  count of readings above 5.5 V never falls below the committed design's 111,
-  and the lowest worst reading found is 5.5558 V (`MPX` 20 um, `MPP1` 16 um,
-  `MPP2` 160 um), with a dead time of 0.919 ns. Removing the `GNB` excursion
-  uncovers the readings under it rather than removing any.
-- **DT.1 is the row that limits the excursion.** The excursion is a
-  resistive drop across `MPX`, and the same resistance sets the rising-edge
-  dead time, so the two trade at 55 to 65 mV per nanosecond of `t_DT`
-  (`MPX` 3 to 4.5 um: 50 mV for 0.92 ns). Of the 20 points that read below
-  5.60 V at 5.50 V, 17 have `t_DT` under 2 ns at tt, 27 C; one buys its dead
-  time with TIM.4 (`MPP1` 4 um, 9.14 ns against 5 ns); two hold it by
-  0.11 ns and 6 ps.
-- **Those two cannot hold DT.1 at a cold fast corner.** They are the lowest
-  readings among the points that pass every check the deck measures at both
-  supplies: 5.5758 V (`MPX` 6 um plus a 40 um capacitor to `VDDH`, 117
-  readings, `t_DT` 2.111 ns) and 5.5761 V (`MPX` 6 um, `MNX` 20 um, 111
-  readings, `t_DT` 2.006 ns). Neither was probed, but both share `MPX` 6 um,
-  which alone reads `t_DT` 1.68 to 1.75 ns at 5.50 V, -40 C at all five
-  process corners while at tt they hold 0.14 ns and 0.03 ns more than it
-  does. `MPX` at 4.5 um reads 5.601 V with `t_DT` 2.36 ns at tt, and
-  1.989 ns at ff, -40 C, 5.50 V. DT.1 is ≥ 2 ns at every point and every MC
-  sample, so none of them is adoptable.
-- **TIM.4 and TIM.1 limit the other way out, a slower `GP`.** `MPP1` at 4 um
-  lowers the excursion to 5.582 V and raises `t_pd,HL` from 11.5 to 17.2 ns
-  and the LH/HL mismatch to 9.14 ns against 5 ns.
-- **So the design is unchanged.** `MPX` stays at 3 um. Its `GNB` excursion is
-  123 to 151 mV at every probed point, inside SOA.3's 0.20 V, and its dead
-  time is 2.66 ns or more at every cold fast corner probed.
-
-The decision the sweep cannot make is the one `design/output_stage.md`
-already leaves open: whether SOA.3's 0.20 V bound governs these excursions at
-HH. No sizing gets `GNB`, or the block, under SOA.1's 5.5 V with the supply at
-5.50 V.
+- **The design adopts `p1_8_p2_240`.** Reducing `MPP2` from 320 to 240 um
+  lowers the HH peak from 5.6507 to 5.6304 V, with 111 SOA.1 readings in
+  both cases. The full-duration N0 timing and forced-output benches pass,
+  with 2.719 ns minimum dead time at N0. A separate full-duration run at ff,
+  -40 C, 5.50 V measured 2.233 ns. Grid and mismatch margin remain open.
+- **SOA.1 at 5.50 V misses at all 37 design points.** There are 28 rows with
+  111 violations, three with 115, and six with 117. The lowest worst reading
+  is 5.5558 V (`MPX` 20 um, `MPP1` 16 um, `MPP2` 160 um), at 0.919 ns
+  dead time.
+- **DT.1 limits increases in `MPX` width.** Widening `MPX` from 3 to 4.5 um
+  cuts 50 mV from the HH peak and costs 0.92 ns of dead time. Of the 20
+  designs below 5.60 V at HH, 17 fall below 2 ns there. The `MPX`-only
+  4.5 um design misses DT.1 at cold ff (1.989 ns). The `MPX`-only 6 um
+  design misses DT.1 at all five cold HH conditions tested. The 6 um
+  combinations with a capacitor or wider `MNX` passed the HH DT.1 screen
+  by 0.111 ns and 0.006 ns, respectively. Their cold margins are unknown.
+- **TIM.4 limits weakening `MPP1`.** At 4 um, the HH peak falls to 5.5821 V
+  and the HH falling delay rises from 11.542 to 17.174 ns. The N0 delay
+  mismatch is 9.262 ns against 5 ns. At HH the measured mismatch is
+  9.143 ns against the 10 ns every-point target.
 
 ## What sets the excursion
 
@@ -53,8 +37,8 @@ of about 90 uA into `GNB`, where it drops about 0.15 V across `MPX`'s
 on-resistance (about 1.7 kΩ at 3 um). The plateau holds while the ramp does
 and collapses with it. Three consequences, each measured:
 
-1. The excursion scales as 1/W(`MPX`): 276 mV at 1.5 um, 151 mV at 3 um,
-   101 mV at 4.5 um, 46 mV at 10 um, 16 mV at 40 um.
+1. The excursion scales approximately as 1/W(`MPX`), with 276 mV at
+   1.5 um, 151 mV at 3 um, 101 mV at 4.5 um, 46 mV at 10 um and 16 mV at 40 um.
 2. It scales with the `GP` ramp. A stronger `MPP1` makes it worse: 275 mV at
    16 um, 189 mV at 12 um. A weaker `MPP1` makes it better and the falling
    edge slower: 82 mV at 4 um, with `t_pd,HL` 17.2 ns.
@@ -75,24 +59,27 @@ with `MPP1`.
 
 Each row is one design point: the worst SOA.1 reading over the three bench
 instances, the node it is attributed to, the count of readings above 5.5 V,
-SOA.3 violations, the `GNB` peak, timing, TIM.4, dead time per edge, the
-larger `Q_ST`, and the manifest checks that fail (`SOA.1` at 5.50 V is
-expected). Full columns, including the other nodes beyond the rails, are in
-the CSVs.
+SOA.3 violations, the `GNB` peak, timing, TIM.4, dead time per edge, and the
+larger `Q_ST`. The CSV `fails` column applies the N0 manifest checks at
+every condition. For example, the TIM.4 flag uses 5 ns even at HH, where
+the every-point target is 10 ns. The CSVs also list the other nodes beyond
+the rails.
 
 ### Committed table: 37 points at tt, 27 C, 5.50 V and 5.00 V
 
 `results/20261226-8a84415eda0a/`: `table.csv`, `report.json`, `request.json`.
-Its `base` rows read as the HH and N0 records (111 readings, 5.6507 V,
-`t_DT` 3.274 ns; and 11.906 / 9.025 / 8.025 ns, `t_DT` 3.370 ns).
+Its `base` rows match the original 320 um `MPP2` HH and N0 records to the
+table's precision. At HH the base has 111 readings, 5.6507 V, and 3.274 ns
+of dead time. At N0 `t_pd`, `t_r`, and `t_f` are 11.906, 9.025, and
+8.025 ns, with 3.370 ns of dead time.
 
 **`MPX` width, 5.50 V (HH)**
 
-| Point (`um`) | Worst V | Node | > 5.5 V | SOA.3 | `GNB` peak V | `t_pd` LH / HL ns | TIM.4 ns | `t_DT` LH / HL ns | `Q_ST` max pC | Fails |
+| Point (`um`) | Worst V | Node | > 5.5 V | SOA.3 | `GNB` peak V | `t_pd` LH / HL ns | TIM.4 ns | `t_DT` LH / HL ns | `Q_ST` max pC | N0 screening flags |
 |---|---|---|---|---|---|---|---|---|---|---|
 | `MPX` 1.5 | 5.7764 | GNB | 111 | 111 | 5.7764 | 10.644 / 11.537 | 0.893 | 5.846 / 3.522 | 0.00856 | SOA.1, SOA.3 |
 | `MPX` 2 | 5.7168 | GNB | 111 | 56 | 5.7168 | 9.274 / 11.537 | 2.264 | 4.505 / 3.521 | 0.00856 | SOA.1, SOA.3 |
-| `MPX` 3 (committed) | 5.6507 | GNB | 111 | 0 | 5.6507 | 8.031 / 11.542 | 3.511 | 3.274 / 3.520 | 0.00604 | SOA.1 |
+| `MPX` 3 (original) | 5.6507 | GNB | 111 | 0 | 5.6507 | 8.031 / 11.542 | 3.511 | 3.274 / 3.520 | 0.00604 | SOA.1 |
 | `MPX` 4.5 | 5.6012 | GNB | 111 | 0 | 5.6012 | 7.108 / 11.542 | 4.433 | 2.358 / 3.519 | 0.00798 | SOA.1 |
 | `MPX` 6 | 5.5762 | GNB | 111 | 0 | 5.5762 | 6.723 / 11.545 | 4.822 | 1.975 / 3.520 | 0.00823 | DT.1, SOA.1 |
 | `MPX` 10 | 5.5675 | GPM | 111 | 0 | 5.5459 | 6.236 / 11.547 | 5.310 | 1.491 / 3.522 | 0.00622 | TIM.4, DT.1, SOA.1 |
@@ -105,7 +92,7 @@ faster `GNB` also shortens `t_pd,LH` until TIM.4 (5 ns at N0) fails.
 
 **`MPX` width, 5.00 V (N0)**
 
-| Point (`um`) | Worst V | Node | > 5.5 V | SOA.3 | `GNB` peak V | `t_pd` LH / HL ns | TIM.4 ns | `t_DT` LH / HL ns | `Q_ST` max pC | Fails |
+| Point (`um`) | Worst V | Node | > 5.5 V | SOA.3 | `GNB` peak V | `t_pd` LH / HL ns | TIM.4 ns | `t_DT` LH / HL ns | `Q_ST` max pC | N0 screening flags |
 |---|---|---|---|---|---|---|---|---|---|---|
 | `MPX` 1.5 | 5.2490 | GNB | 0 | 106 | 5.2489 | 11.090 / 11.900 | 0.810 | 5.995 / 3.501 | 0.00395 | SOA.3 |
 | `MPX` 4.5 | 5.0909 | GNB | 0 | 0 | 5.0909 | 7.482 / 11.909 | 4.428 | 2.438 / 3.500 | 0.00327 | none |
@@ -116,7 +103,7 @@ faster `GNB` also shortens `t_pd,LH` until TIM.4 (5 ns at N0) fails.
 
 **`MPP1` / `MPP2` split, 5.50 V (`MPX` 3 um)**
 
-| Point (`um`) | Worst V | Node | > 5.5 V | SOA.3 | `GNB` peak V | `t_pd` LH / HL ns | TIM.4 ns | `t_DT` LH / HL ns | `Q_ST` max pC | Fails |
+| Point (`um`) | Worst V | Node | > 5.5 V | SOA.3 | `GNB` peak V | `t_pd` LH / HL ns | TIM.4 ns | `t_DT` LH / HL ns | `Q_ST` max pC | N0 screening flags |
 |---|---|---|---|---|---|---|---|---|---|---|
 | `MPP1` 16 / `MPP2` 320 | 5.7749 | GNB | 111 | 56 | 5.7748 | 8.032 / 8.550 | 0.518 | 3.275 / 2.251 | 0.00006 | SOA.1, SOA.3 |
 | `MPP1` 12 / `MPP2` 240 | 5.6894 | GNB | 111 | 0 | 5.6894 | 7.386 / 9.498 | 2.112 | 2.638 / 2.650 | 0.00061 | SOA.1 |
@@ -133,7 +120,7 @@ falling-edge dead time as well, because a smaller `MPP2` loads `GP` less.
 
 **MOS capacitor on `GNB`, 5.50 V (`MPX` 3 um)**
 
-| Point (`um`) | Worst V | Node | > 5.5 V | SOA.3 | `GNB` peak V | `t_pd` LH / HL ns | TIM.4 ns | `t_DT` LH / HL ns | `Q_ST` max pC | Fails |
+| Point (`um`) | Worst V | Node | > 5.5 V | SOA.3 | `GNB` peak V | `t_pd` LH / HL ns | TIM.4 ns | `t_DT` LH / HL ns | `Q_ST` max pC | N0 screening flags |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 10 um to `VDDH` | 5.6504 | GNB | 117 | 0 | 5.6503 | 8.101 / 11.542 | 3.441 | 3.343 / 3.520 | 0.00847 | SOA.1 |
 | 40 um to `VDDH` | 5.6494 | GNB | 117 | 0 | 5.6493 | 8.309 / 11.540 | 3.231 | 3.551 / 3.520 | 0.00598 | SOA.1 |
@@ -144,7 +131,7 @@ falling-edge dead time as well, because a smaller `MPP2` loads `GP` less.
 
 **Combinations, 5.50 V**
 
-| Point (`um`) | Worst V | Node | > 5.5 V | SOA.3 | `GNB` peak V | `t_pd` LH / HL ns | TIM.4 ns | `t_DT` LH / HL ns | `Q_ST` max pC | Fails |
+| Point (`um`) | Worst V | Node | > 5.5 V | SOA.3 | `GNB` peak V | `t_pd` LH / HL ns | TIM.4 ns | `t_DT` LH / HL ns | `Q_ST` max pC | N0 screening flags |
 |---|---|---|---|---|---|---|---|---|---|---|
 | `MPX` 6, `MPP1` 8 / `MPP2` 160 | 5.5650 | GPM | 111 | 0 | 5.5538 | 6.086 / 11.413 | 5.327 | 1.350 / 3.458 | 0.00384 | TIM.4, DT.1, SOA.1 |
 | `MPX` 6, `MPP1` 8 / `MPP2` 80 | 5.5736 | GNB | 111 | 0 | 5.5417 | 5.790 / 11.345 | 5.555 | 1.056 / 3.427 | 0.00567 | TIM.4, DT.1, SOA.1 |
@@ -163,33 +150,31 @@ falling-edge dead time as well, because a smaller `MPP2` loads `GP` less.
 
 ### Committed table: corner probe of the dead time
 
-`results/20261226-b236c67bec54/`. Three points (the committed design and the
-two smallest `MPX` widths that lower the excursion) at the five process
-corners, -40 C, 5.50 V, and at ss, 125 C, 4.50 V. Eighteen points of the
-45-point grid, on the compressed stimulus: it answers one question, whether a
-candidate keeps DT.1 where the dead time is shortest, and is not a grid
-record. `fails` applies the manifest's N0-column limits at every point, so at
-these points read `TIM.4` as information (its every-point bound is 10 ns, met
-everywhere); DT.1, ST.1 and the SOA rows carry the same bound at every point.
+`results/20261226-b236c67bec54/` contains 18 runs across six distinct PVT
+conditions. Each condition compares the original design with two `MPX`-only
+variants, 4.5 and 6 um. The probe covers five process corners at -40 C,
+5.50 V, and one condition at ss, 125 C, 4.50 V. Each row uses the compressed
+stimulus and N0 screening limits. DT.1, ST.1 and the SOA rows use the same
+bounds at every point.
 
 **Minimum `t_DT`, ns (LH / HL), 5.50 V, -40 C**
 
 | Point | tt | ff | fs | sf | ss | ss, 125 C, 4.50 V |
 |---|---|---|---|---|---|---|
-| `MPX` 3 (committed) | 2.817 / 2.923 | 2.766 / 2.913 | 2.838 / 3.019 | 2.800 / 2.828 | 2.662 / 2.937 | 4.303 / 4.641 |
+| `MPX` 3 (original) | 2.817 / 2.923 | 2.766 / 2.913 | 2.838 / 3.019 | 2.800 / 2.828 | 2.662 / 2.937 | 4.303 / 4.641 |
 | `MPX` 4.5 | 2.036 / 2.922 | 1.989 / 2.911 | 2.061 / 3.019 | 2.016 / 2.829 | 2.086 / 2.937 | 3.219 / 4.641 |
 | `MPX` 6 | 1.715 / 2.922 | 1.681 / 2.911 | 1.739 / 3.018 | 1.695 / 2.829 | 1.752 / 2.937 | 2.688 / 4.642 |
 
 **Worst reading, `GNB` peak, SOA.3 and timing of the probe**
 
-| Point | Corner | Worst V | `GNB` peak V | SOA.3 | `t_pd` LH / HL ns | TIM.4 ns | `t_DT` ns | Fails |
+| Point | Corner | Worst V | `GNB` peak V | SOA.3 | `t_pd` LH / HL ns | TIM.4 ns | `t_DT` ns | N0 screening flags |
 |---|---|---|---|---|---|---|---|---|
-| `MPX` 3 (committed) | ff, -40 C, 5.50 V | 5.6473 | 5.6472 | 0 | 6.898 / 9.911 | 3.013 | 2.766 | SOA.1 |
-| `MPX` 3 (committed) | fs, -40 C, 5.50 V | 5.6439 | 5.6439 | 0 | 7.064 / 10.280 | 3.217 | 2.838 | SOA.1 |
-| `MPX` 3 (committed) | tt, -40 C, 5.50 V | 5.6418 | 5.6418 | 0 | 7.135 / 10.181 | 3.046 | 2.817 | SOA.1 |
-| `MPX` 3 (committed) | sf, -40 C, 5.50 V | 5.6393 | 5.6393 | 0 | 7.216 / 10.090 | 2.874 | 2.800 | SOA.1 |
-| `MPX` 3 (committed) | ss, -40 C, 5.50 V | 5.6367 | 5.6367 | 0 | 7.174 / 10.461 | 3.287 | 2.662 | SOA.1 |
-| `MPX` 3 (committed) | ss, 125 C, 4.50 V | 4.6232 | 4.6232 | 0 | 10.863 / 15.406 | 4.543 | 4.303 | none |
+| `MPX` 3 (original) | ff, -40 C, 5.50 V | 5.6473 | 5.6472 | 0 | 6.898 / 9.911 | 3.013 | 2.766 | SOA.1 |
+| `MPX` 3 (original) | fs, -40 C, 5.50 V | 5.6439 | 5.6439 | 0 | 7.064 / 10.280 | 3.217 | 2.838 | SOA.1 |
+| `MPX` 3 (original) | tt, -40 C, 5.50 V | 5.6418 | 5.6418 | 0 | 7.135 / 10.181 | 3.046 | 2.817 | SOA.1 |
+| `MPX` 3 (original) | sf, -40 C, 5.50 V | 5.6393 | 5.6393 | 0 | 7.216 / 10.090 | 2.874 | 2.800 | SOA.1 |
+| `MPX` 3 (original) | ss, -40 C, 5.50 V | 5.6367 | 5.6367 | 0 | 7.174 / 10.461 | 3.287 | 2.662 | SOA.1 |
+| `MPX` 3 (original) | ss, 125 C, 4.50 V | 4.6232 | 4.6232 | 0 | 10.863 / 15.406 | 4.543 | 4.303 | none |
 | `MPX` 4.5 | ff, -40 C, 5.50 V | 5.5976 | 5.5976 | 0 | 6.114 / 9.912 | 3.798 | 1.989 | DT.1, SOA.1 |
 | `MPX` 4.5 | fs, -40 C, 5.50 V | 5.5951 | 5.5951 | 0 | 6.281 / 10.283 | 4.002 | 2.061 | SOA.1 |
 | `MPX` 4.5 | tt, -40 C, 5.50 V | 5.5939 | 5.5938 | 0 | 6.347 / 10.180 | 3.833 | 2.036 | SOA.1 |
@@ -203,15 +188,14 @@ everywhere); DT.1, ST.1 and the SOA rows carry the same bound at every point.
 | `MPX` 6 | ss, -40 C, 5.50 V | 5.5675 | 5.5675 | 0 | 6.250 / 10.461 | 4.212 | 1.752 | DT.1, SOA.1 |
 | `MPX` 6 | ss, 125 C, 4.50 V | 4.5634 | 4.5634 | 0 | 9.222 / 15.410 | 6.189 | 2.688 | TIM.4 |
 
-Cold is the fast end for the dead time: every point reads 0.26 to 0.46 ns
-less at -40 C than at 27 C, and `ff` is the fastest corner. The 27 C and
-125 C fast corners were not probed; the grid is #27's.
+At tt, 5.50 V, all three designs have 0.26 to 0.46 ns less dead time at
+-40 C than at 27 C. At -40 C, 5.50 V, the shortest dead time occurs at ff
+for the two wider `MPX` variants and at ss for the original design.
 
 ## The other nodes above 5.5 V
 
-At HH the committed design's 111 readings come from nine internal nodes and
-`OUT`. Per node, its largest excursion beyond its rail at HH and the readings
-attributed to it over the three instances:
+At HH the original design has 111 readings across the three bench instances.
+The table gives the largest excursion and attributed readings for each node.
 
 | Node | Beyond the rail, mV | Readings | What it is |
 |---|---|---|---|
@@ -226,32 +210,34 @@ attributed to it over the three instances:
 | `GP` | 11 | 12 | pull-up gate drive |
 | `OUT` | 5 | 0 | the output; its excursion shows on the output devices' `|V_GD|`, attributed to `GN` and `GP` |
 
-With `MPX` at 10 um or more the worst reading is `GPM`'s: `|V_GS|` of `MNP1`
-at 5.5666 V. Nothing in this sweep moves it, and below it `N1`'s readings sit
-at 5.5367 V. That is the floor the issue anticipated: with the supply at the
-gate limit, every gate's few millivolts of coupling is a reading.
+In the `MPX`-only sweep, `GPM` accounts for the worst reading at widths of
+10, 20 and 40 um, with peaks of 5.5675, 5.5681 and 5.5658 V, respectively.
+At the original HH point, `|V_GS|` of `MNP1` reaches 5.5666 V at `GPM` and
+`N1` contributes readings up to 5.5367 V. With the supply at the gate limit,
+a few millivolts of coupling elsewhere can still exceed SOA.1.
 
 ## Lowest worst-case reading, and the rows that limit it
 
 | Reading | Point | What fails |
 |---|---|---|
 | 5.5558 V | `MPX` 20, `MPP1` 16 / `MPP2` 160 | DT.1 (0.919 ns) |
-| 5.5758 V | `MPX` 6, 40 um to `VDDH` | passes at tt and N0 with 117 readings; not probed, and `MPX` 6 um alone reads `t_DT` 1.7 ns at -40 C |
-| 5.5761 V | `MPX` 6, `MNX` 20 | passes at tt and N0 by 6 ps; not probed, same `MPX` |
-| 5.5821 V | `MPP1` 4 / `MPP2` 320 | TIM.4 (9.14 ns against 5 ns) |
-| 5.6012 V | `MPX` 4.5 | passes at tt and N0; DT.1 1.989 ns at ff, -40 C, 5.50 V |
-| 5.6507 V | committed (`MPX` 3) | SOA.1 only; DT.1 ≥ 2.66 ns at every probed corner |
+| 5.5758 V | `MPX` 6, 40 um to `VDDH` | SOA.1 at HH (117 readings); cold DT.1 margin unknown |
+| 5.5761 V | `MPX` 6, `MNX` 20 | SOA.1 at HH; cold DT.1 margin unknown |
+| 5.5821 V | `MPP1` 4 / `MPP2` 320 | TIM.4 at N0 (9.262 ns against 5 ns) |
+| 5.6012 V | `MPX` 4.5 | DT.1 (1.989 ns at ff, -40 C, 5.50 V) |
+| 5.6304 V | `MPP1` 8 / `MPP2` 240 (selected) | SOA.1 at HH; full-duration DT.1 is 2.233 ns at ff, -40 C, 5.50 V |
+| 5.6507 V | Original control (`MPX` 3, `MPP2` 320) | SOA.1 at HH; DT.1 is ≥ 2.66 ns in the six-condition probe |
 
-DT.1 bounds `MPX` from above, TIM.4 (and behind it TIM.1's `t_pd,HL`) bounds a
-weaker `MPP1`, and `GPM` and `N1` set a floor no swept knob reaches.
+DT.1 limits wider `MPX` designs, TIM.4 limits weaker `MPP1` designs, and
+`GPM` and `N1` still contribute violations as the `GNB` peak falls.
 
 ## What the tables do not show
 
 - DRV.2 to DRV.5 come from the forced-output bench, which the sweep does not
   run. They are set by the output devices, which no point resizes.
 - Hold-low is evaluated (it is in `fails`) but not tabulated on its own.
-- The 45-point grid and mismatch are #27 and #8. The probe covers eighteen
-  points of the grid and none of Monte Carlo.
+- The 45-point grid and mismatch are #27 and #8. The sweep probe covers six
+  distinct grid conditions.
 - The traces (about 3.6 MB per unit) are not committed. The reports carry each
   deck's SHA-256, the fleet job id and the worker's PDK stamp.
 
@@ -267,9 +253,13 @@ klt sim <dir>/request.json --wait-for-capacity 600 --require-pdk-match \
 python3 output_stage_sweep/sweep.py tabulate <dir> <table.csv>
 ```
 
-`render` is deterministic for a given DUT and bench fragment, and the deck
-hashes in `report.json` pin what ran. For the probe, render twice and submit
-the two deck lists as one request:
+`render` uses pinned starting widths so the `base` control reproduces the
+original design. Keep the rendered decks with the request, report and
+traces. `tabulate` emits a failed row when a unit is missing, its reported
+status is other than `pass`, or its deck hash fails to match the requested
+file. It accepts the original supply-only unit ids at tt, 27 C and
+preserves the supply precision in each id. For the probe, render twice and
+submit the two deck lists as one request.
 
 ```
 python3 output_stage_sweep/sweep.py render <a> --points base,mpx4.5,mpx6 \
@@ -289,8 +279,8 @@ and N0 records, and that the probe shows the dead time this file cites.
 | `20261226-8a84415eda0a` | `klt-sim-8a84415eda0a`, 74 units, all pass | spot, no wait | `open_pdks f6eeac7d…`, match |
 | `20261226-b236c67bec54` | `klt-sim-b236c67bec54`, 18 units, all pass | spot, no wait | `open_pdks f6eeac7d…`, match |
 
-Both ran the committed DUT (`output_stage.spice` sha256 `f9ce446d…e1af`, the
-HH record's) on ngspice 47. A first submission of the probe
+Both used the original DUT (`output_stage.spice` SHA-256 `f9ce446d…e1af`)
+as the base on ngspice 47. A first submission of the probe
 (`klt-sim-a42132198d24`) was refused for `batch_no_capacity` through its
 whole 600 s wait and ran nothing; the committed one was resubmitted later.
 The 74 decks were also run once under the renderer's first unit naming

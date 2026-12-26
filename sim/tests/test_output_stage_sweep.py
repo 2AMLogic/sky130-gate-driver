@@ -7,11 +7,14 @@ the sweep tables depends, and the committed tables themselves, on which
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SIM_DIR = Path(__file__).resolve().parents[1]
 for path in (SIM_DIR, SIM_DIR / "output_stage_sweep"):
@@ -25,7 +28,7 @@ from harness.testbench import load  # noqa: E402
 
 BENCH = SIM_DIR / "output_stage" / "testbench" / "output_stage_tb.spice"
 RESULTS = SIM_DIR / "output_stage_sweep" / "results"
-#: The two records the design note cites for the committed design.
+#: The original records for the sweep's 320 um MPP2 control.
 RECORDS = {
     "5.50": SIM_DIR / "output_stage" / "records" / "20261220-084952-ba4317e.md",
     "5.00": SIM_DIR / "output_stage" / "records" / "20261220-084914-385f0fa.md",
@@ -33,11 +36,14 @@ RECORDS = {
 
 
 class BaseControlTest(unittest.TestCase):
-    def test_base_is_the_committed_dut(self):
-        # Fails after a schematic change: update BASE_WIDTHS (and the capacitor
-        # handling in variant) so that "base" is still a meaningful control.
+    def test_base_recreates_the_dut_used_for_the_original_records(self):
         committed = ost.read_dut()[0]
-        self.assertEqual(sweep.variant(committed.decode(), "base").encode(), committed)
+        original = sweep.variant(committed.decode(), "base").encode()
+        self.assertIn(hashlib.sha256(original).hexdigest(), RECORDS["5.50"].read_text())
+
+    def test_selected_candidate_is_the_committed_dut(self):
+        committed = ost.read_dut()[0]
+        self.assertEqual(sweep.variant(committed.decode(), "p1_8_p2_240").encode(), committed)
 
 
 class CompressedStimulusTest(unittest.TestCase):
@@ -65,8 +71,8 @@ class CompressedStimulusTest(unittest.TestCase):
 
 class UnitIdTest(unittest.TestCase):
     def test_round_trips_every_grid_axis(self):
-        for corner, temp, supply in (("tt", 27.0, 5.5), ("ff", -40.0, 5.5), ("ss", 125.0, 4.5)):
-            point = build_grid(resolve_corners([corner]), [temp], [supply])[0]
+        for corner, temp, supply in (("tt", "27", "5.50"), ("ff", "-40", "5.497"), ("ss", "125", "4.50")):
+            point = build_grid(resolve_corners([corner]), [float(temp)], [float(supply)])[0]
             for name in ("base", "mpx1.5", "p1_8_p2_160"):
                 with self.subTest(name=name, corner_id=point.corner_id):
                     unit = sweep.unit_id(name, point)
@@ -93,6 +99,56 @@ class FailedChecksTest(unittest.TestCase):
 def _rows(table: Path) -> list[dict[str, str]]:
     with table.open(newline="") as handle:
         return list(csv.DictReader(handle))
+
+
+class TabulateTest(unittest.TestCase):
+    def test_only_matching_passing_report_units_can_use_existing_traces(self):
+        old_id = "base__5.50v"
+        measured_id = "base__tt_27c_5.497v"
+        stale_id = "base__tt_27c_5.498v"
+        cases = (
+            ("no report", None, "unit missing from"),
+            ("absent unit", [], "unit missing from"),
+            ("missing status", [{"id": stale_id}], "status missing"),
+            ("unit failed", [{"id": stale_id, "status": "error"}], "status error"),
+            ("missing hash", [{"id": stale_id, "status": "pass"}], "SHA-256"),
+            ("changed deck", [{"id": stale_id, "status": "pass", "deck_sha256": "0" * 64}], "SHA-256"),
+        )
+        for case, stale_results, failure in cases:
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as scratch:
+                out = Path(scratch)
+                decks = []
+                passing = []
+                for unit in (old_id, measured_id, stale_id):
+                    deck = out / f"{unit}.spice"
+                    deck.write_text(f"* {unit}\n.end\n")
+                    decks.append({"id": unit, "deck": deck.name})
+                    traces = out / "out" / unit / "traces"
+                    traces.mkdir(parents=True)
+                    (traces / "0.dat").write_text("leftover trace\n")
+                    if unit != stale_id:
+                        passing.append({"id": unit, "status": "pass",
+                                        "deck_sha256": hashlib.sha256(deck.read_bytes()).hexdigest()})
+                (out / "request.json").write_text(json.dumps({"decks": decks}))
+                if stale_results is not None:
+                    (out / "report.json").write_text(json.dumps({"units": passing + stale_results}))
+
+                table = out / "table.csv"
+                with mock.patch.object(sweep, "measure", return_value={"worst_v": "5.6271"}) as measure:
+                    sweep.tabulate(out, table)
+                legacy, measured, stale = _rows(table)
+                self.assertEqual((legacy["corner"], legacy["temp_c"], legacy["vddh_v"]), ("tt", "27", "5.50"))
+                self.assertEqual((measured["vddh_v"], stale["vddh_v"]), ("5.497", "5.498"))
+                self.assertEqual(stale["worst_v"], "")
+                self.assertTrue(stale["worst_at"].startswith("FAILED:"))
+                self.assertIn(failure, stale["worst_at"])
+                if stale_results is None:
+                    measure.assert_not_called()
+                    self.assertEqual(measured["worst_v"], "")
+                else:
+                    self.assertEqual([legacy["worst_v"], measured["worst_v"]], ["5.6271"] * 2)
+                    self.assertEqual([call.args[0].parent.name for call in measure.call_args_list],
+                                     [old_id, measured_id])
 
 
 def _table(where) -> Path:
@@ -132,7 +188,7 @@ class CommittedTablesTest(unittest.TestCase):
             rows = _rows(table)
             with self.subTest(table=table.parent.name):
                 self.assertEqual(
-                    sorted((r["point"], r["corner"], float(r["temp_c"]), float(r["vddh_v"])) for r in rows),
+                    sorted((r["point"], r["corner"], r["temp_c"], r["vddh_v"]) for r in rows),
                     planned,
                 )
                 self.assertFalse([r["point"] for r in rows if r["worst_at"].startswith("FAILED")])
@@ -185,11 +241,15 @@ class CommittedTablesTest(unittest.TestCase):
         self.assertEqual([r["fails"] for r in nominal], [""])
 
     def test_probe_backs_the_dead_time_the_design_note_cites(self):
-        # Every candidate that lowers the excursion while passing DT.1 at tt
-        # fails it at a cold fast corner; the committed design passes at each.
-        rows = {(r["point"], r["corner"]): r for r in _rows(_probe_table()) if r["temp_c"] == "-40"}
-        self.assertEqual(sorted(rows), sorted((p, c) for p in ("base", "mpx4.5", "mpx6")
-                                              for c in ("tt", "ff", "ss", "fs", "sf")))
+        # This probe compared the original control against two MPX-only variants.
+        probe = _rows(_probe_table())
+        self.assertEqual(len(probe), 18)
+        self.assertEqual(len({(r["corner"], r["temp_c"], r["vddh_v"]) for r in probe}), 6)
+        rows = {(r["point"], r["corner"]): r for r in probe if r["temp_c"] == "-40"}
+        self.assertEqual(set(rows), {
+            (point, corner) for point in ("base", "mpx4.5", "mpx6")
+            for corner in ("tt", "ff", "ss", "fs", "sf")
+        })
         self.assertTrue(all("t_dt_min_s" not in r["fails"] for r in rows.values() if r["point"] == "base"))
         self.assertIn("t_dt_min_s", rows[("mpx4.5", "ff")]["fails"])
         self.assertTrue(all("t_dt_min_s" in r["fails"] for r in rows.values() if r["point"] == "mpx6"))

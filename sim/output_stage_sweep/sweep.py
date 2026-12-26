@@ -38,7 +38,7 @@ sys.path.insert(0, str(SIM_DIR))
 
 from harness import gate_driver as gd  # noqa: E402
 from harness import output_stage as ost  # noqa: E402
-from harness.corners import build_grid, resolve_corners  # noqa: E402
+from harness.corners import build_grid, check_unique_artifact_ids, resolve_corners  # noqa: E402
 from harness.pdk import find_pdk  # noqa: E402
 from harness.runner import compose_deck  # noqa: E402
 from harness.testbench import load  # noqa: E402
@@ -152,11 +152,16 @@ def unit_id(name: str, point) -> str:
     return f"{name}__{point.corner_id}"
 
 
-def parse_unit(unit: str) -> tuple[str, str, float, float]:
-    """``(point, process corner, temperature in C, VDDH in V)`` of a unit id."""
-    name, _, corner_id = unit.partition("__")
-    process, temp, supply = corner_id.split("_")
-    return name, process, float(temp.removesuffix("c")), float(supply.removesuffix("v"))
+def parse_unit(unit: str) -> tuple[str, str, str, str]:
+    """Return the point and PVT columns, keeping the precision in the unit id."""
+    name, separator, corner_id = unit.partition("__")
+    if not separator:
+        raise ValueError(f"invalid sweep unit id: {unit}")
+    if "_" not in corner_id:
+        # The first renderer encoded only the supply at this fixed corner.
+        corner_id = f"tt_27c_{corner_id}"
+    process, temp, supply = corner_id.rsplit("_", 2)
+    return name, process, temp.removesuffix("c"), supply.removesuffix("v")
 
 
 def failed_checks(checks: dict[str, dict], measured: dict[str, float]) -> list[str]:
@@ -188,6 +193,8 @@ def render(
     names = tuple(points) or tuple(POINTS)
     if unknown := [name for name in names if name not in POINTS]:
         raise ValueError(f"unknown design point(s): {', '.join(unknown)}")
+    if len(set(names)) != len(names):
+        raise ValueError("duplicate design points in sweep")
     tb = load(SIM_DIR / SLUG)
     pdk = find_pdk(SIM_DIR)
     fragment = compressed(tb.include_path.read_text())
@@ -201,6 +208,7 @@ def render(
     grid = build_grid(
         resolve_corners(list(corners)), [float(t) for t in temps], [float(v) for v in supplies]
     )
+    check_unique_artifact_ids(grid)
     for point in grid:
         for name in names:
             unit = unit_id(name, point)
@@ -219,9 +227,8 @@ def render(
     print(f"{len(decks)} decks in {out}")
 
 
-def measure(traces_dir: Path, unit: str, checks: dict[str, dict]) -> dict:
-    """One table row from one unit's exported traces."""
-    name, corner, temp, supply = parse_unit(unit)
+def measure(traces_dir: Path, name: str, supply: float, checks: dict[str, dict]) -> dict:
+    """Extract the measurement columns from one unit's exported traces."""
     gate_limit = ost.LIMITS_5V["gs"]
     cap = POINTS[name][1]
     saved = ost.TRANSISTORS
@@ -278,10 +285,6 @@ def measure(traces_dir: Path, unit: str, checks: dict[str, dict]) -> dict:
             dead["lh" if tr.direction == "fall" else "hl"].append(tr.t_dt)
     gnb = max(max(traces[f"{i}.gnb"]) for i in ost.INSTANCES[SLUG])
     return {
-        "point": name,
-        "corner": corner,
-        "temp_c": f"{temp:g}",
-        "vddh_v": f"{supply:.2f}",
         "worst_v": f"{worst.v_peak:.4f}",
         "worst_at": f"{worst.device} V_{worst.terminal}",
         "worst_node": worst_node.split(".")[-1].upper(),
@@ -313,31 +316,39 @@ def measure(traces_dir: Path, unit: str, checks: dict[str, dict]) -> dict:
 def tabulate(out: Path, table: Path) -> None:
     """Measure every unit of the request in ``out`` into a CSV table.
 
-    A unit that ``klt sim`` did not pass, or whose traces cannot be read,
-    gets a ``FAILED`` row naming the reason, so a table never silently omits
-    a point of its request.
+    A measured row requires a passing fleet unit and a matching deck SHA-256.
+    Missing evidence or unreadable traces produce a ``FAILED`` row.
     """
     request = json.loads((out / "request.json").read_text())
     report = out / "report.json"
-    units = {u["id"]: u for u in json.loads(report.read_text())["units"]} if report.exists() else {}
+    reported = json.loads(report.read_text()).get("units", []) if report.exists() else []
+    units = {u["id"]: u for u in reported}
+    if len(units) != len(reported):
+        raise ValueError("duplicate unit ids in klt sim report")
     checks = load(SIM_DIR / SLUG).checks
     rows = []
     for deck in request["decks"]:
         unit = deck["id"]
         name, corner, temp, supply = parse_unit(unit)
-        row = {"point": name, "corner": corner, "temp_c": f"{temp:g}", "vddh_v": f"{supply:.2f}"}
+        row = {"point": name, "corner": corner, "temp_c": temp, "vddh_v": supply}
         try:
-            status = units.get(unit, {}).get("status")
-            if status not in (None, "pass"):
-                raise ValueError(f"klt sim unit status {status}")
-            rows.append(measure(out / "out" / unit / "traces", unit, checks))
+            if unit not in units:
+                raise ValueError("unit missing from klt sim report")
+            result = units[unit]
+            if result.get("status") != "pass":
+                raise ValueError(f"klt sim unit status {result.get('status', 'missing')}")
+            requested_sha = hashlib.sha256((out / deck["deck"]).read_bytes()).hexdigest()
+            if result.get("deck_sha256") != requested_sha:
+                raise ValueError("requested deck SHA-256 does not match klt sim report")
+            row.update(measure(out / "out" / unit / "traces", name, float(supply), checks))
         except (OSError, ValueError, KeyError) as exc:
-            rows.append({**row, "worst_at": f"FAILED: {exc}"})
+            row["worst_at"] = f"FAILED: {exc}"
+        rows.append(row)
     with table.open("w", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=FIELDS, lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
-    print(f"wrote {table}: {len(rows)} rows, DUT sha256 {hashlib.sha256(ost.DUT_PATH.read_bytes()).hexdigest()}")
+    print(f"wrote {table}: {len(rows)} rows")
 
 
 def _csv(text: str | None) -> list[str]:

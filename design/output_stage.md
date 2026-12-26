@@ -47,7 +47,7 @@ OUT = push-pull of MP1||MP2 (gate GP) and MN1||MN2 (gate GN)
   cannot fall until `GNB` (= not `GN`) has risen, and `GNB` rises only once
   `GN` has fallen below the low trip point of its inverter (about 1.7 V, below
   the pull-down's 0.8 V threshold plus margin), then slowly, through the
-  3 um pull-up of that inverter into the 320 um gate it drives. On an `IN`
+  3 um pull-up of that inverter into the 240 um gate it drives. On an `IN`
   fall `ACT` falls and `GP` rises at once: the pull-up turns off. `G1` cannot
   fall until `GP` has risen enough for its 2 um series NMOS in the `G1` NAND
   to beat the 80 um PMOS beside it (about 3.5 V), and `GP` rises slowly
@@ -75,10 +75,10 @@ resistance for NMOS and PMOS.
 | `MNGB` | NMOS | 10 | 1 | bottom of the `G1` stack (gate `N1`), fully on when switching |
 | `MPGA`, `MPGB` | PMOS | 20, 80 | 1 | `G1` pull-ups; `MPGB` (gate `GP`) is the 80 um the 2 um sense device must beat |
 | `MNG`, `MPG` | NMOS 40, PMOS 30 | | 1 | `GN` driver: 1.8 pF of pull-down gate falls in 0.4 ns, rises in 0.7 ns |
-| `MNX`, `MPX` | NMOS 10, PMOS 3 | | 1 | `GNB` sense inverter: strong pull-down (fast turn-off of the `GP` stack), 3 um pull-up gives `GNB` its 2.5 ns rise; that 3 um is also what sets the `GNB` excursion at HH, and DT.1 is why it stays (below) |
+| `MNX`, `MPX` | NMOS 10, PMOS 3 | | 1 | `GNB` sense inverter. The strong pull-down turns off the `GP` stack quickly. The 3 um pull-up sets the `GNB` charging time and its excursion at HH. The wider `MPX` variants miss DT.1 at the points described below. |
 | `MNP1`, `MNP2` | NMOS | 24 | 1 | series stack of the `GP` NAND: 3.6 pF of pull-up gate falls in 1.5 ns |
 | `MPP1` | PMOS | 8 | 1 | `GP` pull-up on gate `ACT`; deliberately weak so `GP` rises over 7 ns, which is where the falling-edge dead time comes from at no cost to `t_f` |
-| `MPP2` | PMOS | 320 | 1 | second `GP` pull-up (gate `GNB`); its gate is the load that slows `GNB` |
+| `MPP2` | PMOS | 240 | 1 | second `GP` pull-up (gate `GNB`). Reduced from 320 um to lower the HH peak with N0 dead time above 2 ns. |
 | `MP1`, `MP2` | PMOS | 1000 each | 100 each | pull-up, 2000 um total: 0.34 mA/um x 2000 um = 0.68 A, twice the 0.30 A of DRV.2 for corner margin; two instances because 1000 um is the widest modelled bin |
 | `MN1`, `MN2` | NMOS | 500 each | 50 each | pull-down, 1000 um total: 0.62 A against the 0.25 A of DRV.3 |
 
@@ -101,87 +101,77 @@ Each record names the library file, its SHA-256, the corner section and the
 
 | Row | Target at N0 | Measured | Record |
 |---|---|---|---|
-| TIM.1 `t_pd`, worst data edge | <= 25 ns | 11.906 ns (`LH` 8.424, `HL` 11.906) | [N0 timing record](../sim/output_stage/records/20261220-084914-385f0fa.md) |
+| TIM.1 `t_pd`, worst data edge | <= 25 ns | 11.838 ns (`LH` 7.764, `HL` 11.838) | [N0 timing record](../sim/output_stage/records/20261226-071909-37886bd.md) |
 | TIM.2 `t_r` into 1.0 nF | <= 20 ns | 9.02 ns | same |
 | TIM.3 `t_f` into 1.0 nF | <= 20 ns | 8.03 ns | same |
-| TIM.4 data delay mismatch | <= 5 ns | 3.482 ns | same |
-| DT.1 minimum dead time across data and enable edges | >= 2 ns | 3.37 ns, no overlap | same |
-| ST.1 `Q_ST`, maximum per direction | <= 0.25 nC | 0.00320 pC (`HL`), 0.0000156 pC (`LH`) | same |
+| TIM.4 data delay mismatch | <= 5 ns | 4.075 ns | same |
+| DT.1 minimum dead time across data and enable edges | >= 2 ns | 2.719 ns, no overlap | same |
+| ST.1 `Q_ST`, maximum per direction | <= 0.25 nC | 0.00356 pC (`HL`), 0.0000156 pC (`LH`) | same |
 | Hold-low, `OUT` peak with `EN` at 0 V | < 0.2 V | 9e-9 V (`IN` high and toggling) | same |
 | SOA.1, SOA.3 at N0 | 0 violations | 0, 0 | same |
-| DRV.2 `I_PK,SRC` | >= 0.30 A | 0.658045 A (rising IN) | [N0 forced-output record](../sim/output_stage_forced/records/20261220-084858-b3d27f4.md) |
+| DRV.2 `I_PK,SRC` | >= 0.30 A | 0.658045 A (rising IN) | [N0 forced-output record](../sim/output_stage_forced/records/20261226-071909-37886bd.md) |
 | DRV.3 `I_PK,SNK` | >= 0.25 A | 0.599381 A (falling IN) | same |
 | DRV.4 `R_ON,P` | <= 10 ohm | 4.50 ohm | same |
 | DRV.5 `R_ON,N` | <= 10 ohm | 4.40 ohm | same |
 
 `t_pd` uses the 50 % crossings of XDRV's data input and output. XENR, with
 `IN` held high, measures the enable path separately. Its rising and falling
-delays are 8.389 ns and 11.935 ns. The level shifter's delay belongs to #4
+delays are 7.727 ns and 11.869 ns. The level shifter's delay belongs to #4
 and the end-to-end measurement to #7. Every N0 stretch
 value of the target table is met as well: `t_pd` 15 ns, `t_r`/`t_f` 12 ns,
 `I_PK` 0.45/0.40 A, `R_ON` 5.6/6.3 ohm, `Q_ST` 0.10 nC.
 
-Across both instances, pull-up charge on rising edges ranges from 1.00083 to
-1.00089 times `C_LOAD × VDDH`. Pull-down charge on falling edges ranges from
-1.00161 to 1.00163 times that value. Every edge meets the 0.98–1.02 probe
+Across both instances, pull-up charge on rising edges ranges from 1.00091 to
+1.00094 times `C_LOAD × VDDH`. Pull-down charge on falling edges ranges from
+1.00160 to 1.00163 times that value. Every edge meets the 0.98–1.02 probe
 check.
 
 ### The HH point: a recorded miss against SOA.1
 
-The [HH record](../sim/output_stage/records/20261220-084952-ba4317e.md)
+The [HH record](../sim/output_stage/records/20261226-071910-37886bd.md)
 covers the same bench at `VDDH` = 5.50 V, tt, 27 C. Timing, dead time
-(3.27 ns), charge and hold-low pass. **SOA.1 fails** with 111 device-terminal
-readings above 5.5 V. The worst reaches
-5.651 V (`|V_GD|` of `MNX`/`MPX`, whose drain `GNB` overshoots to 5.651 V
-when `GP` rises), the rest 5.50 to 5.57 V. SOA.3 passes: every node stays
-within `VDDH` + 0.151 V and -0.069 V.
+(2.637 ns), charge and hold-low pass. **SOA.1 fails** with 111 device-terminal
+readings above 5.5 V. The worst reaches 5.630 V at `GNB` when `GP` rises,
+down from 5.651 V with the original 320 um `MPP2`. SOA.3 passes.
 
 The cause is the one spec section 3.4 names: `VDDH,max` equals the 5.5 V gate
 limit, so any overshoot on any internal node is outside model validity. With
 1 ns edges every CMOS gate in the block couples a few tens of millivolts
-beyond the rails; the 0.15 V on `GNB` is the largest. It is reported as a
-miss, not redefined; whether SOA.3's 0.20 V bound is the governing row for
-these excursions at HH is for the spec owners to decide through a decision
-record.
+beyond the rails. The 0.130 V excursion on `GNB` is the largest. Any change
+to how SOA.1 or SOA.3 applies at HH requires a spec decision record.
 
-### What sizing can do about `GNB`: measured, not assumed
+### Measured sizing trade at `GNB`
 
 The [sizing sweep](../sim/output_stage_sweep/README.md) (#26) ran 37 design
-points at HH and N0, and the dead time of three of them at the cold fast
-corners. Every number below is from its committed tables. It changed no
-sizing: no point both lowers the excursion and meets DT.1 at every point,
-and none brings SOA.1 at HH to zero.
+points at HH and N0. Its probe compared three designs at six PVT conditions.
+The selected point reduces `MPP2` from 320 to 240 um with `MPP1` at 8 um
+and `MPX` at 3 um. The sweep's HH peak drops from 5.6507 to 5.6304 V, and
+the full-duration N0 timing and forced-output records pass. A separate
+full-duration run at ff, -40 C, 5.50 V measured 2.233 ns of dead time.
+Full-grid and mismatch margin remain open.
 
-- **The excursion is a resistive drop, not a capacitive divider.** On an
-  `IN` fall `GP` rises at a steady 0.84 V/ns through `MPP1`. That ramp
-  drives the off-state drain-gate capacitance of `MPP2` (about 107 fF) as a
-  current of about 90 uA into `GNB`, which drops about 0.15 V across `MPX`'s
-  on-resistance (about 1.7 kΩ). So it scales as 1/W(`MPX`): 276 mV at
-  1.5 um, 151 mV at 3 um, 101 mV at 4.5 um, 46 mV at 10 um, 16 mV at 40 um.
-  It grows with the `GP` ramp: a stronger `MPP1` (16 um) reads 275 mV.
-- **A capacitor on `GNB` does not remove it.** 160 um of MOS capacitance
+- On an `IN` fall `GP` rises at 0.84 V/ns through `MPP1` in the original
+  design. The ramp drives about 90 uA through the off-state drain-gate
+  capacitance of the 320 um `MPP2` into `GNB`. That current drops about
+  0.15 V across `MPX`'s on-resistance (about 1.7 kΩ). The `GNB` excursions
+  at `MPX` widths of 1.5, 3, 4.5, 10 and 40 um are 276, 151, 101, 46
+  and 16 mV, respectively.
+- **A capacitor gives a small reduction.** 160 um of MOS capacitance
   tied to `VDDH` lower the peak by 5 mV and add two SOA.1 readings of their
   own per instance (117 against 111).
-- **`MPX` trades the excursion against DT.1**, at 55 to 65 mV per nanosecond
-  of `t_DT`, because the same resistance charges `GNB` into `MPP2`'s gate,
-  which is the rising-edge dead time. `MPX` at 4.5 um reads 5.601 V at HH
-  and passes every N0 limit the sweep's deck evaluates (`t_DT` 2.44 ns
-  against 2 ns), but at ff, -40 C, 5.50 V its `t_DT` is 1.989 ns, and DT.1
-  holds at every point and every MC sample. At 6 um `t_DT` is 1.98 ns at
-  HH already. The committed 3 um reads 2.66 ns or more at every cold fast
-  corner probed, and its `GNB` excursion is 123 to 151 mV at every probed
-  point, inside SOA.3's 0.20 V.
-- **Below `GNB` the readings do not go away.** `GPM`, the floating midpoint
-  of the `GP` NAND, is kicked 69 mV below ground and puts `|V_GS|` of `MNP1`
-  at 5.5666 V; `N1` moves by 37 mV; and so on through nine nodes. Every one
-  of the 37 points still has 111 readings above 5.5 V at HH. The lowest
-  worst reading in the sweep is 5.556 V, with a `t_DT` of 0.92 ns. A slower
-  `GP` is the other way out, and TIM.4 stops it: `MPP1` at 4 um reads
-  5.582 V with a delay mismatch of 9.14 ns against 5 ns.
+- **Widening `MPX` trades excursion against DT.1.** At 4.5 um the peak is
+  5.601 V at HH and the dead time falls to 1.989 ns at ff, -40 C, 5.50 V.
+  At 6 um alone, dead time is already 1.975 ns at HH.
+- **Other terminals and timing set limits.** At the original HH point,
+  `GPM` goes 69 mV below ground and `N1` moves 37 mV. At HH, 28 of the
+  37 sweep rows have 111 readings above 5.5 V, three have 115, and six have
+  117. The minimum peak is 5.5558 V with 0.919 ns of dead time. Reducing
+  `MPP1` to 4 um yields 5.582 V at HH and misses TIM.4 at N0 with
+  9.262 ns against 5 ns.
 
 ### NC-3: the known-bad variant fails
 
-The [NC-3 record](../sim/output_stage_nc3/records/20261220-073432-c3705eb.md)
+The [NC-3 record](../sim/output_stage_nc3/records/20261226-071909-37886bd.md)
 uses the same edge train and output devices with two inverters in place of
 the cross-coupled feedback. Dead time reaches −3.53 ns, with two overlapping
 transitions. Falling-edge `Q_ST` reaches 0.683 nC against the 0.25 nC limit.
