@@ -684,7 +684,9 @@ def render_grid(slug: str, out: Path) -> int:
     request = {
         "backend": "batch", "models": {"pdk": pdk.variant}, "decks": decks,
         "batch": {"capacity_wait_s": 600, "max_units_per_job": per_job},
-        "options": {"max_workers": 8},
+        # Two workers: the job's vCPU slice on the shared fleet stays small
+        # enough to fit beside other sweeps' submissions.
+        "options": {"max_workers": 2},
     }
     (out / "request.json").write_text(json.dumps(request, indent=2) + "\n")
     rendered = {
@@ -718,9 +720,10 @@ def report_jobs(report: dict) -> list[dict]:
 
 
 def collected_point(slug: str, run_dir: Path, deck: dict, point, unit: dict | None) -> tuple:
-    """``(result, deck bytes, log text)`` of one unit: a passing fleet unit
-    whose deck hash matches and whose trace reads back is ``ok``; anything
-    else is a failed point that says why, never a dropped one."""
+    """``(result, deck bytes, log text, trace sha256 or None)`` of one unit: a
+    passing fleet unit whose deck hash matches, whose trace reads back and
+    whose bytes are the ones the worker hashed is ``ok``; anything else is a
+    failed point that says why, never a dropped one."""
     unit_dir = run_dir / "out" / deck["id"]
     deck_path = run_dir / deck["deck"]
     deck_bytes = deck_path.read_bytes()
@@ -731,6 +734,7 @@ def collected_point(slug: str, run_dir: Path, deck: dict, point, unit: dict | No
     result = PointResult(point, status="failed", deck=deck["deck"], log=f"{point.corner_id}.log")
     result.seconds = float((unit or {}).get("duration_s") or 0.0)
     trace = unit_dir / TRACE
+    digest = None
     if unit is None:
         message = "unit missing from the klt sim report"
     elif unit.get("status") != "pass":
@@ -749,8 +753,14 @@ def collected_point(slug: str, run_dir: Path, deck: dict, point, unit: dict | No
             result.status = "ok"
         except (BenchError, gd.TraceError, OSError, KeyError) as exc:
             message = f"trace check failed: {exc}"
+        record = unit_dir / "unit.json"
+        if record.is_file():
+            digest = (json.loads(record.read_text()).get("output_sha256") or {}).get(TRACE)
+            if result.status == "ok" and digest and digest != hashlib.sha256(trace.read_bytes()).hexdigest():
+                result.status, result.measurements, message = "failed", {}, "trace is not the file the worker hashed"
+                digest = None
     result.message = message
-    return result, deck_bytes, log
+    return result, deck_bytes, log, digest
 
 
 def write_grid_record(record: dict, experiment_dir: Path) -> Path:
@@ -797,6 +807,9 @@ def render_grid_record(record: dict) -> str:
     for point in record["points"]:
         values = " ".join(f"{name}={value:.6g}" for name, value in point["measurements"].items())
         tail = f" — {point['message']}" if point.get("message") else ""
+        digest = (record.get("trace_sha256") or {}).get(point["corner_id"])
+        if digest:
+            tail += f" [trace sha256 {digest}]"
         lines.append(f"- `{point['corner_id']}` {point['status']}: {values}{tail}" if values
                      else f"- `{point['corner_id']}` {point['status']}{tail}")
     by_point: dict[str, list[str]] = {}
@@ -884,7 +897,7 @@ def collect_grid(slug: str, run_dir: Path) -> int:
               "record not written", file=sys.stderr)
         return 1
     collected = [collected_point(slug, run_dir, deck, point, units.get(deck["id"])) for deck, point in zip(decks, points)]
-    results = [result for result, _, _ in collected]
+    results = [result for result, _, _, _ in collected]
     for result in results:
         print(result.point.corner_id, result.status, result.message)
 
@@ -895,7 +908,7 @@ def collect_grid(slug: str, run_dir: Path) -> int:
     )
     try:
         freeze(tb, bundle / cli.FROZEN_DIRNAME)
-        for result, deck_bytes, log in collected:
+        for result, deck_bytes, log, digest in collected:
             result.deck_path = bundle / result.deck
             result.log_path = bundle / result.log
             result.deck_path.write_bytes(deck_bytes)
@@ -913,7 +926,8 @@ def collect_grid(slug: str, run_dir: Path) -> int:
             "Corner sections": "; ".join(f"{c.name}={','.join(c.sections)}" for c in resolve_corners(None)),
             "Grading": grading_line(tb),
             "Traces": "wrdata traces are not retained; every derived row was computed from them by "
-            "harness.output_stage.evaluate when the record was written",
+            "harness.output_stage.evaluate when the record was written, and each point names the "
+            "SHA-256 the worker recorded for its trace",
             **fleet_lines(report),
         }
         record = report_mod.build_record(
@@ -922,18 +936,18 @@ def collect_grid(slug: str, run_dir: Path) -> int:
             REPO_ROOT, record_id, started, wall, claim=GRID_CLAIM[slug], git=git,
             evidence_dir=bundle, extensions=replace(tb.evidence, extra=extra, notes=notes), toolchain=tc_summary,
         )
-        n0 = {result.point.corner_id for result in results if is_n0(result.point, tb.nominal_supply_v)}
-        away = [result for result in results if result.point.corner_id not in n0]
-        strict = report_mod.evaluate_checks(tb.checks, [r for r in results if r.point.corner_id in n0],
-                                            record["summary"], record["sensitivity"])
-        record["checks"]["failures"] = [f for f in record["checks"]["failures"] if f["at"] not in n0] + strict
+        # build_record applied the every-point column to all 45 points; the
+        # grid's rule is N0 against the N0 column, so re-grade with it.
+        record["checks"]["failures"] = grade(tb, results, record["summary"], record["sensitivity"])
+        record["checks"]["passed"] = not record["checks"]["failures"]
         if record["status"] != "error":
             record["status"] = "fail" if record["checks"]["failures"] else "pass"
-        record["checks"]["passed"] = not record["checks"]["failures"]
+        away = [result for result in results if not is_n0(result.point, tb.nominal_supply_v)]
         record["n0_column_away_from_n0"] = report_mod.evaluate_checks(
             {name: tb.checks[name] for name in EVERY_POINT.get(slug, {})}, away,
             record["summary"], record["sensitivity"],
         )
+        record["trace_sha256"] = {result.point.corner_id: digest for result, _, _, digest in collected if digest}
         if slug == "output_stage_nc3":
             control = {name: tb.checks[name] for name in CONTROL_CHECKS}
             record["control_silent_points"] = [
