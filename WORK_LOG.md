@@ -4,6 +4,10 @@ Chronological record of merged pull requests and closed issues.
 
 ## Entries
 
+### 2026-12-25
+
+- **PR #29**: WIP(sim): sizing-sweep renderer for the output-stage GNB overshoot (#26)
+
 ### 2026-12-22
 
 - **PR #23**: fix(sim): reuse the generic run preflight in the output-stage bench
