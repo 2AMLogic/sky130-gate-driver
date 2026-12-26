@@ -18,6 +18,7 @@ known answers.
 | `tests/` | Hermetic `unittest` suites on synthetic waveforms. No ngspice, no PDK, no `klt`. |
 | `harness/output_stage.py` | Output-stage component bench driver (issue #6): inlines the DUT netlist, exports traces, and derives DT.1 dead time (`gate_dead_time`), ST.1 shoot-through charge, timing, hold-low, forced-output drive and terminal SOA from them with the `gate_driver` extractors. |
 | `output_stage/`, `output_stage_forced/`, `output_stage_nc3/` | the output-stage benches (manifest, fragment) and their append-only `records/`; `design/output_stage.md` reads them. |
+| `output_stage_sweep/` | the `GNB` sizing sweep (issue #26): `sweep.py` renders decks for a grid of design points and tabulates the fleet's traces through the same extractors; `results/` holds the committed tables and `klt sim` reports; `README.md` is the result. Exploratory comparisons, not records. |
 
 ## Running the hermetic checks
 

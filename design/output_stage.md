@@ -75,7 +75,7 @@ resistance for NMOS and PMOS.
 | `MNGB` | NMOS | 10 | 1 | bottom of the `G1` stack (gate `N1`), fully on when switching |
 | `MPGA`, `MPGB` | PMOS | 20, 80 | 1 | `G1` pull-ups; `MPGB` (gate `GP`) is the 80 um the 2 um sense device must beat |
 | `MNG`, `MPG` | NMOS 40, PMOS 30 | | 1 | `GN` driver: 1.8 pF of pull-down gate falls in 0.4 ns, rises in 0.7 ns |
-| `MNX`, `MPX` | NMOS 10, PMOS 3 | | 1 | `GNB` sense inverter: strong pull-down (fast turn-off of the `GP` stack), 3 um pull-up gives `GNB` its 2.5 ns rise |
+| `MNX`, `MPX` | NMOS 10, PMOS 3 | | 1 | `GNB` sense inverter: strong pull-down (fast turn-off of the `GP` stack), 3 um pull-up gives `GNB` its 2.5 ns rise; that 3 um is also what sets the `GNB` excursion at HH, and DT.1 is why it stays (below) |
 | `MNP1`, `MNP2` | NMOS | 24 | 1 | series stack of the `GP` NAND: 3.6 pF of pull-up gate falls in 1.5 ns |
 | `MPP1` | PMOS | 8 | 1 | `GP` pull-up on gate `ACT`; deliberately weak so `GP` rises over 7 ns, which is where the falling-edge dead time comes from at no cost to `t_f` |
 | `MPP2` | PMOS | 320 | 1 | second `GP` pull-up (gate `GNB`); its gate is the load that slows `GNB` |
@@ -138,13 +138,46 @@ within `VDDH` + 0.151 V and -0.069 V.
 
 The cause is the one spec section 3.4 names: `VDDH,max` equals the 5.5 V gate
 limit, so any overshoot on any internal node is outside model validity. With
-1 ns edges every CMOS gate in the block couples a few tens of millivolts above
-the rail (the 0.15 V on `GNB` is the largest, a 320 um PMOS's gate-drain
-charge against the 3 um pull-up of its driver). This is not removable by
-sizing without slowing every edge to the point where the block misses its
-timing rows. It is reported as a miss, not redefined; whether SOA.3's 0.20 V
-bound is the governing row for these excursions at HH is for the spec owners
-to decide through a decision record.
+1 ns edges every CMOS gate in the block couples a few tens of millivolts
+beyond the rails; the 0.15 V on `GNB` is the largest. It is reported as a
+miss, not redefined; whether SOA.3's 0.20 V bound is the governing row for
+these excursions at HH is for the spec owners to decide through a decision
+record.
+
+### What sizing can do about `GNB`: measured, not assumed
+
+The [sizing sweep](../sim/output_stage_sweep/README.md) (#26) ran 37 design
+points at HH and N0, and the dead time of three of them at the cold fast
+corners. Every number below is from its committed tables. It changed no
+sizing: no point both lowers the excursion and meets DT.1 at every point,
+and none brings SOA.1 at HH to zero.
+
+- **The excursion is a resistive drop, not a capacitive divider.** On an
+  `IN` fall `GP` rises at a steady 0.84 V/ns through `MPP1`. That ramp
+  drives the off-state drain-gate capacitance of `MPP2` (about 107 fF) as a
+  current of about 90 uA into `GNB`, which drops about 0.15 V across `MPX`'s
+  on-resistance (about 1.7 kΩ). So it scales as 1/W(`MPX`): 276 mV at
+  1.5 um, 151 mV at 3 um, 101 mV at 4.5 um, 46 mV at 10 um, 16 mV at 40 um.
+  It grows with the `GP` ramp: a stronger `MPP1` (16 um) reads 275 mV.
+- **A capacitor on `GNB` does not remove it.** 160 um of MOS capacitance
+  tied to `VDDH` lower the peak by 5 mV and add two SOA.1 readings of their
+  own per instance (117 against 111).
+- **`MPX` trades the excursion against DT.1**, at 55 to 65 mV per nanosecond
+  of `t_DT`, because the same resistance charges `GNB` into `MPP2`'s gate,
+  which is the rising-edge dead time. `MPX` at 4.5 um reads 5.601 V at HH
+  and passes every N0 limit the sweep's deck evaluates (`t_DT` 2.44 ns
+  against 2 ns), but at ff, -40 C, 5.50 V its `t_DT` is 1.989 ns, and DT.1
+  holds at every point and every MC sample. At 6 um `t_DT` is 1.98 ns at
+  HH already. The committed 3 um reads 2.66 ns or more at every cold fast
+  corner probed, and its `GNB` excursion is 123 to 151 mV at every probed
+  point, inside SOA.3's 0.20 V.
+- **Below `GNB` the readings do not go away.** `GPM`, the floating midpoint
+  of the `GP` NAND, is kicked 69 mV below ground and puts `|V_GS|` of `MNP1`
+  at 5.5666 V; `N1` moves by 37 mV; and so on through nine nodes. Every one
+  of the 37 points still has 111 readings above 5.5 V at HH. The lowest
+  worst reading in the sweep is 5.556 V, with a `t_DT` of 0.92 ns. A slower
+  `GP` is the other way out, and TIM.4 stops it: `MPP1` at 4 um reads
+  5.582 V with a delay mismatch of 9.14 ns against 5 ns.
 
 ### NC-3: the known-bad variant fails
 

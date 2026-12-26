@@ -1,0 +1,158 @@
+{
+  "backend": "batch",
+  "models": {
+    "pdk": "sky130A"
+  },
+  "decks": [
+    {
+      "id": "base__tt_-40c_5.50v",
+      "deck": "base__tt_-40c_5.50v.spice",
+      "outputs": [
+        "traces/0.dat"
+      ],
+      "timeout_s": 45
+    },
+    {
+      "id": "mpx4.5__tt_-40c_5.50v",
+      "deck": "mpx4.5__tt_-40c_5.50v.spice",
+      "outputs": [
+        "traces/0.dat"
+      ],
+      "timeout_s": 45
+    },
+    {
+      "id": "mpx6__tt_-40c_5.50v",
+      "deck": "mpx6__tt_-40c_5.50v.spice",
+      "outputs": [
+        "traces/0.dat"
+      ],
+      "timeout_s": 45
+    },
+    {
+      "id": "base__ff_-40c_5.50v",
+      "deck": "base__ff_-40c_5.50v.spice",
+      "outputs": [
+        "traces/0.dat"
+      ],
+      "timeout_s": 45
+    },
+    {
+      "id": "mpx4.5__ff_-40c_5.50v",
+      "deck": "mpx4.5__ff_-40c_5.50v.spice",
+      "outputs": [
+        "traces/0.dat"
+      ],
+      "timeout_s": 45
+    },
+    {
+      "id": "mpx6__ff_-40c_5.50v",
+      "deck": "mpx6__ff_-40c_5.50v.spice",
+      "outputs": [
+        "traces/0.dat"
+      ],
+      "timeout_s": 45
+    },
+    {
+      "id": "base__ss_-40c_5.50v",
+      "deck": "base__ss_-40c_5.50v.spice",
+      "outputs": [
+        "traces/0.dat"
+      ],
+      "timeout_s": 45
+    },
+    {
+      "id": "mpx4.5__ss_-40c_5.50v",
+      "deck": "mpx4.5__ss_-40c_5.50v.spice",
+      "outputs": [
+        "traces/0.dat"
+      ],
+      "timeout_s": 45
+    },
+    {
+      "id": "mpx6__ss_-40c_5.50v",
+      "deck": "mpx6__ss_-40c_5.50v.spice",
+      "outputs": [
+        "traces/0.dat"
+      ],
+      "timeout_s": 45
+    },
+    {
+      "id": "base__fs_-40c_5.50v",
+      "deck": "base__fs_-40c_5.50v.spice",
+      "outputs": [
+        "traces/0.dat"
+      ],
+      "timeout_s": 45
+    },
+    {
+      "id": "mpx4.5__fs_-40c_5.50v",
+      "deck": "mpx4.5__fs_-40c_5.50v.spice",
+      "outputs": [
+        "traces/0.dat"
+      ],
+      "timeout_s": 45
+    },
+    {
+      "id": "mpx6__fs_-40c_5.50v",
+      "deck": "mpx6__fs_-40c_5.50v.spice",
+      "outputs": [
+        "traces/0.dat"
+      ],
+      "timeout_s": 45
+    },
+    {
+      "id": "base__sf_-40c_5.50v",
+      "deck": "base__sf_-40c_5.50v.spice",
+      "outputs": [
+        "traces/0.dat"
+      ],
+      "timeout_s": 45
+    },
+    {
+      "id": "mpx4.5__sf_-40c_5.50v",
+      "deck": "mpx4.5__sf_-40c_5.50v.spice",
+      "outputs": [
+        "traces/0.dat"
+      ],
+      "timeout_s": 45
+    },
+    {
+      "id": "mpx6__sf_-40c_5.50v",
+      "deck": "mpx6__sf_-40c_5.50v.spice",
+      "outputs": [
+        "traces/0.dat"
+      ],
+      "timeout_s": 45
+    },
+    {
+      "id": "base__ss_125c_4.50v",
+      "deck": "base__ss_125c_4.50v.spice",
+      "outputs": [
+        "traces/0.dat"
+      ],
+      "timeout_s": 45
+    },
+    {
+      "id": "mpx4.5__ss_125c_4.50v",
+      "deck": "mpx4.5__ss_125c_4.50v.spice",
+      "outputs": [
+        "traces/0.dat"
+      ],
+      "timeout_s": 45
+    },
+    {
+      "id": "mpx6__ss_125c_4.50v",
+      "deck": "mpx6__ss_125c_4.50v.spice",
+      "outputs": [
+        "traces/0.dat"
+      ],
+      "timeout_s": 45
+    }
+  ],
+  "batch": {
+    "capacity_wait_s": 600
+  },
+  "options": {
+    "max_workers": 8
+  }
+}
