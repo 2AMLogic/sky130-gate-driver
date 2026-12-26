@@ -108,7 +108,7 @@
     },
     "soa_violations": {
       "max": 0,
-      "description": "gate_driver.soa_check on every DUT terminal over the whole transient: SOA.1 VGS, VGD, VBS <= 5.5 V and VDS <= 11.0 V"
+      "description": "gate_driver.soa_check on every DUT terminal over the whole transient, including signed VBS per SOA.1"
     },
     "soa_rail_violations": {
       "max": 0,
@@ -146,7 +146,7 @@
       "Stimulus": "IN (XDRV) and EN (XENR) 100 kHz, 50 % duty, 1 ns edges; XENT: EN at 0 V with IN toggling; every OUT loaded with an ideal 1.0 nF (DRV.1)",
       "Dead time": "DT.1 uses GN and GP crossings at 50 % of VDDH for XDRV (data) and XENR (enable). The minimum dead time and total overlap count cover all transitions from both instances.",
       "Shoot-through": "ST.1 per edge by gate_driver.shoot_through_charge on the output devices' drain currents, window from 2 ns before the input edge to 10 ns after OUT settles",
-      "SOA limits": "sky130_fd_pr__*_g5v0d10v5: VGS, VGD, VBS 5.5 V, VDS 11.0 V (SOA.1); every DUT node within VDDH +/- 0.20 V (SOA.3)",
+      "SOA limits": "SOA.1: VGS and VGD magnitudes <= 5.5 V, VDS <= 11.0 V, VBS in [-5.5, 0] V for NMOS and [0, 5.5] V for PMOS; every DUT node within VDDH +/- 0.20 V (SOA.3)",
       "Timing and output levels": "TIM.1–4 and out_high_v / out_low_v use the XDRV data path. The en_ measurements use XENR with IN held high. Charge extrema include every edge from both instances."
     },
     "notes": [

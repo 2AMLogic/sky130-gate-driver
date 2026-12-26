@@ -8,13 +8,13 @@
 
 ## Status notes
 
-This record changes no existing row's bound value and no stimulus waveform. It
-changes how three rows are graded and at which points the legacy model set
-runs, and it adds one `proposed` row, SOA.4 (D4), in answer to the EE reviews
-at `74f3e63` and `aa5e976`. After the review at `c698d02`, DRV.2…DRV.5 are
-no longer put forward. Where D4 says so it supersedes parts of [DR-0001](DR-0001-target-spec.md) D4 and D6. It
-supersedes no decision of [DR-0002](DR-0002-soa3-power-down.md). An agent prepared it; it ratifies
-nothing by itself. A status of `RATIFIED` here or in the files it covers takes
+This record sets the first ratification scope and revises grading in
+response to the EE reviews (D4). It keeps the stimulus waveforms, adds
+SOA.4 as a `proposed` row and leaves DRV.2…DRV.5 `proposed`. The review at
+`dd08b98` led to polarity-specific `VBS` ranges, directional UVLO grading
+and a strict LT.1 bound. D4 supersedes parts of [DR-0001](DR-0001-target-spec.md)
+D4 and D6. The power-down window of [DR-0002](DR-0002-soa3-power-down.md)
+still applies. A status of `RATIFIED` here or in the files it covers takes
 effect only when that head has passed the EE review, the market review, the
 operator's ratification and `2am/ratification` (`CLAUDE.md`) and is merged.
 
@@ -206,6 +206,19 @@ finding is in D2 item 3):
     settles it.
 11. **§5 reference arithmetic** is restated at point 4's 4.00 V centre (5.03 V
     cold, 2.78 V hot). The conclusion is unchanged.
+
+The [EE review at `dd08b98`](https://github.com/2AMLogic/sky130-gate-driver/pull/30#issuecomment-8074750902)
+requested three corrections:
+
+12. **Signed `VBS` (SOA.1, SOA.2).** Use the device-specific ranges in [W1]
+    as transcribed in spec §3.2. The harness checks both signed extrema to
+    detect forward bias that a magnitude check misses. The 1.98 V exception
+    from points 3 and 9 now applies only to `VGS`, `VGD` and `VDS`.
+13. **Hold-low windows (UVL.5, NC-2).** Apply the 0.2 V bound before first
+    release on the rise and below `V_UVLO,F` on the fall. The driver stays
+    released through the hysteresis band on the fall.
+14. **Strict tap spacing (LT.1).** Require less than 15 µm, as specified by
+    LU.2 and LU.3 in [L2].
 
 ## Recorded misses against rows in scope
 

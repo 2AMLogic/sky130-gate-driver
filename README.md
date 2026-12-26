@@ -72,7 +72,7 @@ using sky130, not just this repo.
 | UVL.2 | UVLO hysteresis `V_HYS` | ≥ 150 mV, every point; ≤ 350 mV so that `V_UVLO,F` ≥ 3.25 V | — | proposed |
 | UVL.3 | Statistical ceiling | `V_UVLO,R`: mean + 3·`sigma_upper` ≤ 4.40 V at every point | — | **RATIFIED** |
 | UVL.4 | No lock-out at low line | at `VDDH` = 4.50 V, `IN` high drives `OUT` ≥ 0.9·`VDDH`, every point and every MC sample | — | **RATIFIED** |
-| UVL.5 | Held low under UVLO | `OUT` < 0.2 V while `VDDH` is below the release level, `IN` high | — | **RATIFIED** |
+| UVL.5 | Held low under UVLO | with `IN` high, `OUT` < 0.2 V before first release at `V_UVLO,R` on the rise and while `VDDH` < `V_UVLO,F` on the fall | — | **RATIFIED** |
 | UVL.6 | UVLO response `t_UVLO` | ≤ 500 ns, every point | ≤ 250 ns | **RATIFIED** |
 | UVL.7 | Independence of `VDDL` | `V_UVLO,R` moves ≤ ±50 mV over the three `VDDL` levels | — | proposed |
 | UVL.8 | Start-up state | from any initial condition, including an unstarted reference, `OUT` < 0.2 V until `VDDH` passes that point's `V_UVLO,R` | — | **RATIFIED** |
@@ -84,7 +84,7 @@ using sky130, not just this repo.
 | SOA.2 | Terminal voltages | §3.4 rule SOA.2, every point and every MC sample | — | **RATIFIED** |
 | SOA.3 | Terminal voltages | §3.4 rule SOA.3, every point and every MC sample | — | proposed |
 | SOA.4 | Terminal voltages | §3.4 rule SOA.4, every point and every MC sample | — | proposed |
-| LT.1 | Latch-up | output fingers enclosed by continuous guard taps; every diffusion-to-tap distance ≤ 15 µm | — | **RATIFIED** |
+| LT.1 | Latch-up | output fingers enclosed by continuous guard taps; every diffusion-to-tap distance < 15 µm | — | **RATIFIED** |
 | LT.2 | Electromigration | `met3`/`met4`/`met5` output straps pass the SkyWater electrical-DR limits at the peak currents of DRV.2 and DRV.3 | — | proposed |
 | AREA.1 | `Area` | ≤ 0.060 mm² | ≤ 0.035 mm² | proposed |
 | AREA-EFF | `Area-Eff` | `bbox_tightness` = 1.0; dead margin ≤ 5 µm per edge; largest empty region ≤ 10 % of the box | — | proposed |

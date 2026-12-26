@@ -52,7 +52,7 @@
     },
     "soa_violations": {
       "max": 0,
-      "description": "gate_driver.soa_check on every DUT terminal over the whole transient: SOA.1 VGS, VGD, VBS <= 5.5 V and VDS <= 11.0 V"
+      "description": "gate_driver.soa_check on every DUT terminal over the whole transient, including signed VBS per SOA.1"
     },
     "soa_rail_violations": {
       "max": 0,
@@ -66,7 +66,7 @@
       "Stimulus": "IN rises at 10 ns and falls at 60 ns with 1 ns edges; EN at VDDH; OUT forced by an ideal voltage source at 0 V, VDDH and VDDH/2 (one instance each); i_out is the current through that source, positive when the driver sources",
       "Peak current windows": "DRV.2 uses max i_o0 from the start of the IN rise at 10 ns to the start of the fall at 60 ns. DRV.3 uses -min i_oh from 60 ns to the end of the transient at 100 ns.",
       "Resistance windows": "mean of V_OUT and I_OUT from 25 ns to 55 ns (IN high, pull-up) and from 70 ns to 99 ns (IN low, pull-down)",
-      "SOA limits": "sky130_fd_pr__*_g5v0d10v5: VGS, VGD, VBS 5.5 V, VDS 11.0 V (SOA.1); every DUT node within VDDH +/- 0.20 V (SOA.3)"
+      "SOA limits": "SOA.1: VGS and VGD magnitudes <= 5.5 V, VDS <= 11.0 V, VBS in [-5.5, 0] V for NMOS and [0, 5.5] V for PMOS; every DUT node within VDDH +/- 0.20 V (SOA.3)"
     },
     "notes": [
       "Every measure entry is the literal 0: the derived values are computed by sim/harness/output_stage.py from the wrdata traces the retained deck exports after its analysis, and merged under these names before the limits are evaluated.",

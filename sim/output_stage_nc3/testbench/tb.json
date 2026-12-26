@@ -76,7 +76,7 @@
     },
     "soa_violations": {
       "max": 0,
-      "description": "gate_driver.soa_check on every DUT terminal over the whole transient: SOA.1 VGS, VGD, VBS <= 5.5 V and VDS <= 11.0 V"
+      "description": "gate_driver.soa_check on every DUT terminal over the whole transient, including signed VBS per SOA.1"
     },
     "soa_rail_violations": {
       "max": 0,
@@ -106,7 +106,7 @@
       "Stimulus": "IN 100 kHz, 50 % duty, 1 ns edges; EN at VDDH; OUT loaded with an ideal 1.0 nF (DRV.1); the same edge train as sim/output_stage",
       "Dead time": "DT.1 read at 50 % of VDDH on the pull-down (GN) and pull-up (GP) gate drives by harness.output_stage.gate_dead_time",
       "Shoot-through": "ST.1 per edge by gate_driver.shoot_through_charge on the output devices' drain currents",
-      "SOA limits": "sky130_fd_pr__*_g5v0d10v5: VGS, VGD, VBS 5.5 V, VDS 11.0 V (SOA.1); every DUT node within VDDH +/- 0.20 V (SOA.3)"
+      "SOA limits": "SOA.1: VGS and VGD magnitudes <= 5.5 V, VDS <= 11.0 V, VBS in [-5.5, 0] V for NMOS and [0, 5.5] V for PMOS; every DUT node within VDDH +/- 0.20 V (SOA.3)"
     },
     "notes": [
       "Known-bad control: a record with status FAIL on t_dt_min_s, gate_overlap_count or q_st_*_c is the expected outcome. A PASS would mean the control is broken.",

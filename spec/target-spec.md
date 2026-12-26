@@ -136,23 +136,27 @@ SOA.1 and SOA.2 are **RATIFIED**. **SOA.3 and SOA.4 are `proposed`**: their
 ±0.20 V values are not ratified (SOA.3's power-down test window is, through
 DR-0002).
 
+`VBS` is signed and equals body voltage minus source voltage.
+
 | ID | Rule | Bound | Basis |
 |---|---|---|---|
-| SOA.1 | every `*_g5v0d10v5` terminal, in every analysis | `VGS` and `VGD` magnitudes ≤ 5.5 V; `VDS` ≤ 11.0 V; `VBS` ≤ 5.5 V | model validity [W1] |
-| SOA.2 | every `*_01v8` terminal, in every analysis | `VGS`, `VGD`, `VDS` and `VBS` magnitudes ≤ 1.95 V, except that a difference between two `VDDL`-referenced nodes (below) may reach 1.98 V | model validity [W1]; the 30 mV excess is a bounded exception (§7, item 1) |
+| SOA.1 | every `*_g5v0d10v5` terminal, in every analysis | `VGS` and `VGD` magnitudes ≤ 5.5 V; `VDS` ≤ 11.0 V; NMOS −5.5 V ≤ `VBS` ≤ 0 V, PMOS 0 V ≤ `VBS` ≤ +5.5 V | model validity [W1] |
+| SOA.2 | every `*_01v8` terminal, in every analysis | `VGS`, `VGD` and `VDS` magnitudes ≤ 1.95 V (≤ 1.98 V between two `VDDL`-referenced nodes); NMOS −1.95 V ≤ `VBS` ≤ +0.30 V, PMOS −0.10 V ≤ `VBS` ≤ +1.95 V | model validity [W1]; the 30 mV excess is a bounded exception (§7, item 1) |
 | SOA.3 | any `VDDH`-domain node | not above `VDDH` + 0.20 V nor below −0.20 V | provisional |
 | SOA.4 | any internal `VDDL`-domain node, with `VDDL` in its SUP.1 range | not above `VDDL` + 0.20 V nor below −0.20 V | provisional |
 
 **`VDDL`-referenced nodes (SOA.2).** `IN`, `VDDL`, `GND` and every node of
 the `VDDL` domain whose logic levels are `GND` and `VDDL`, whether it is
 static or switches full-swing. At the HH point an ordinary `*_01v8` gate
-therefore sees `VDDL` = 1.98 V, 30 mV past model validity. A difference above
-1.98 V is a violation, overshoot included, and so is one above 1.95 V that
-involves any other node.
+therefore sees `VDDL` = 1.98 V, 30 mV past model validity. A magnitude above
+1.98 V on `VGS`, `VGD` or `VDS` is a violation, overshoot included, and so is
+a magnitude above 1.95 V on those pairs if either node is outside the
+`VDDL`-referenced set. `VBS` always uses the signed range above.
 
-SOA.1 holds at DC by construction: `VDDH,max` equals the 5.5 V gate limit, so
-the output stage's gate terminals have no margin at the HH point and any
-overshoot there is outside model validity. That is why SOA.3 is its own row.
+For SOA.1, `VDDH,max` equals the 5.5 V gate limit, so the output stage's
+full-swing gate differences have no margin at the HH point and any
+overshoot there is outside model validity. SOA.3 bounds node excursions
+relative to the rail.
 
 SOA.2 has the same property on the `VDDL` domain: at the HH point `VDDL` =
 1.98 V equals its ceiling, so a full-swing node has 0 mV of overshoot margin.
@@ -167,10 +171,9 @@ at HH, the remedy is a circuit change or a new decision record (§7, item 1).
 including samples below 2.0 V. At every sample, −0.20 V ≤ `Vnode` ≤
 `VDDH`(t) + 0.20 V, where `VDDH`(t) is that sample's own rail. The fall of
 the §5 ramp and of the dead-start variant (UVL.8) are both graded, and an
-out-of-bound sample anywhere on it is a miss. The numerical bounds and
-SOA.1's terminal checks are unchanged. Why the whole fall is graded, and the
-separately bounded power-down condition that stays open as a later,
-evidence-backed change, are in
+out-of-bound sample anywhere on it is a miss. SOA.1 is graded in every
+analysis. The rationale for grading the whole fall and the evidence needed
+for a separate power-down bound are in
 [`decision-records/DR-0002-soa3-power-down.md`](decision-records/DR-0002-soa3-power-down.md)
 (DR-0002).
 
@@ -199,7 +202,7 @@ evidence-backed change, are in
 | UVL.2 | UVLO hysteresis `V_HYS` | ≥ 150 mV, every point; ≤ 350 mV so that `V_UVLO,F` ≥ 3.25 V | — | `V_UVLO,R` − `V_UVLO,F`; the upper bound is provisional | proposed |
 | UVL.3 | Statistical ceiling | `V_UVLO,R`: mean + 3·`sigma_upper` ≤ 4.40 V at every point | — | 200 MC runs per point, continuous set (§2); 100 mV below the 4.50 V low line | **RATIFIED** |
 | UVL.4 | No lock-out at low line | at `VDDH` = 4.50 V, `IN` high drives `OUT` ≥ 0.9·`VDDH`, every point and every MC sample | — | the cold low-line failure this spec exists to prevent | **RATIFIED** |
-| UVL.5 | Held low under UVLO | `OUT` < 0.2 V while `VDDH` is below the release level, `IN` high | — | NC-2 | **RATIFIED** |
+| UVL.5 | Held low under UVLO | with `IN` high, `OUT` < 0.2 V before first release at `V_UVLO,R` on the rise and while `VDDH` < `V_UVLO,F` on the fall | — | §5 thresholds, NC-2 | **RATIFIED** |
 | UVL.6 | UVLO response `t_UVLO` | ≤ 500 ns, every point | ≤ 250 ns | `VDDH` steps from the point's level to `V_UVLO,F` − 0.3 V in 10 ns; from the crossing to `OUT` < 0.5 V | **RATIFIED** |
 | UVL.7 | Independence of `VDDL` | `V_UVLO,R` moves ≤ ±50 mV over the three `VDDL` levels | — | provisional | proposed |
 | UVL.8 | Start-up state | from any initial condition, including an unstarted reference, `OUT` < 0.2 V until `VDDH` passes that point's `V_UVLO,R` | — | NC-2, dead-start variant | **RATIFIED** |
@@ -211,7 +214,7 @@ evidence-backed change, are in
 | SOA.2 | Terminal voltages | §3.4 rule SOA.2, every point and every MC sample | — | §3.4 | **RATIFIED** |
 | SOA.3 | Terminal voltages | §3.4 rule SOA.3, every point and every MC sample | — | §3.4 | proposed |
 | SOA.4 | Terminal voltages | §3.4 rule SOA.4, every point and every MC sample | — | §3.4 | proposed |
-| LT.1 | Latch-up | output fingers enclosed by continuous guard taps; every diffusion-to-tap distance ≤ 15 µm | — | layout evidence [L2]; `klt` checks no latch-up rule today, so the check method is recorded with the layout | **RATIFIED** |
+| LT.1 | Latch-up | output fingers enclosed by continuous guard taps; every diffusion-to-tap distance < 15 µm | — | layout evidence [L2]; `klt` checks no latch-up rule today, so the check method is recorded with the layout | **RATIFIED** |
 | LT.2 | Electromigration | `met3`/`met4`/`met5` output straps pass the SkyWater electrical-DR limits at the peak currents of DRV.2 and DRV.3 | — | no number here: the limits are not in the published periphery rules [W3]; bound at layout time | proposed |
 | AREA.1 | `Area` | ≤ 0.060 mm² | ≤ 0.035 mm² | bounding-box area of the DRC-clean, LVS-matched block, guard rings and power metal included, pads and sealring excluded; provisional: no floorplan or device-area derivation is recorded | proposed |
 | AREA-EFF | `Area-Eff` | `bbox_tightness` = 1.0; dead margin ≤ 5 µm per edge; largest empty region ≤ 10 % of the box | — | `klt economy` AREA-EFF bounds [S1]; no utilization floor yet (below 0.25 is a flag); all three numbers provisional | proposed |
@@ -311,7 +314,7 @@ control, not a passing block.
 | ID | Name | Stimulus and measurement | Pass rule | Known-bad variant that must fail |
 |---|---|---|---|---|
 | NC-1 | Power-up glitch, `VDDL` absent | `VDDL` = 0 V; `VDDH` ramps 0 → 5.5 V (10 ms, 1 ms, 1 µs) and steps 0 → 4.50/5.00/5.50 V in 1 ns; `IN` unconnected, and driven 0 ↔ 1.8 V at 100 kHz; peak `V_OUT` | < 0.2 V | fail-safe pull-down removed: `OUT` rises above 0.2 V |
-| NC-2 | UVLO ramp holds `OUT` low | `VDDH` triangle 0 → 5.5 V → 0 at 1 V/ms and 1 V/µs, `IN` high and `IN` toggling; `V_OUT` against `VDDH`; dead-start initial conditions for UVL.8 | `V_OUT` < 0.2 V below the release level; follows `IN` above it | UVLO pull-down disabled: `OUT` follows `IN` at 2 V |
+| NC-2 | UVLO ramp holds `OUT` low | `VDDH` triangle 0 → 5.5 V → 0 at 1 V/ms and 1 V/µs, `IN` high and `IN` toggling; `V_OUT` against `VDDH`; dead-start initial conditions for UVL.8 | `V_OUT` < 0.2 V before first release at `V_UVLO,R` on the rise and while `VDDH` < `V_UVLO,F` on the fall; `OUT` follows `IN` from release until the falling trip | UVLO pull-down disabled: `OUT` follows `IN` at 2 V |
 | NC-3 | Shoot-through overlap | the TIM.1 edge train; charge from `VDDH` per edge, and the overlap of the two output gate drives | `Q_ST` ≤ 0.25 nC; no overlap | dead-time set to 0: `Q_ST` exceeds the bound |
 | NC-4 | Corner switching is live | the harness self-test, normal and `sabotage`d | the sabotaged run's per-axis sensitivity checks fail | by construction |
 | NC-5 | Mismatch is live | the MC controls of §2 | off reproduces nominal exactly; ×2.5 is detected | by construction |
