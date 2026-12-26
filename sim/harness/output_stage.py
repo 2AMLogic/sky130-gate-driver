@@ -914,7 +914,9 @@ def collect_grid(slug: str, run_dir: Path) -> int:
             result.deck_path.write_bytes(deck_bytes)
             result.log_path.write_text(log)
         wall = sum(float(job.get("elapsed_seconds") or 0.0) for job in jobs)
-        engine = report.get("engine_version")
+        engine = report.get("engine_version") or next(
+            (unit.get("engine_version") for unit in units.values() if unit.get("engine_version")), None
+        )
         notes = [note for note in tb.evidence.notes if not note.startswith("Limits are the proposed N0 column")]
         extra = {
             **tb.evidence.extra,
