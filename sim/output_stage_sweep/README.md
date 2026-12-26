@@ -269,9 +269,11 @@ python3 output_stage_sweep/sweep.py tabulate <dir> <table.csv>
 original design. Keep the rendered decks with the request, report and
 traces. `tabulate` emits a failed row when a unit is missing, its reported
 status is other than `pass`, or its deck hash fails to match the requested
-file. It accepts the original supply-only unit ids at tt, 27 C and
-preserves the supply precision in each id. For the probe, render twice and
-submit the two deck lists as one request.
+file. A measured row parses the unit's one `traces/0.dat` once: the bench
+measurements and the peak-stress listing read the same samples. It accepts
+the original supply-only unit ids at tt, 27 C and preserves the supply
+precision in each id. For the probe, render twice and submit the two deck
+lists as one request.
 
 ```
 python3 output_stage_sweep/sweep.py render <a> --points base,mpx4.5,mpx6 \
@@ -282,7 +284,9 @@ python3 output_stage_sweep/sweep.py render <b> --points base,mpx4.5,mpx6 \
 
 `sim/tests/test_output_stage_sweep.py` checks that each committed table
 covers its request with measured rows, that the `base` rows read as the HH
-and N0 records, and that the probe shows the dead time this file cites.
+and N0 records, that the probe shows the dead time this file cites, and that
+a row parses its export once, capacitor points included, and a malformed
+sample still fails the row.
 
 ## Runs
 

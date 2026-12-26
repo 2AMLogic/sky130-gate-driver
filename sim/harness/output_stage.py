@@ -231,9 +231,12 @@ def internal_nodes(slug: str) -> tuple[str, ...]:
     return INTERNAL_NODES_NC3 if slug == "output_stage_nc3" else INTERNAL_NODES
 
 
-def devices(slug: str, instance: str) -> list[gd.Device]:
+def devices(
+    slug: str, instance: str, extra: tuple[tuple[str, str, str, str, str], ...] = ()
+) -> list[gd.Device]:
     """Every transistor of one DUT instance; ``Device`` order is gate, drain,
-    source, body. Ports are top-level nodes, other nodes instance-local."""
+    source, body. Ports are top-level nodes, other nodes instance-local.
+    ``extra`` appends devices for this call only, in :data:`TRANSISTORS` form."""
 
     def node(name: str) -> str:
         if name == "GND":
@@ -243,7 +246,7 @@ def devices(slug: str, instance: str) -> list[gd.Device]:
         return INSTANCES[slug][instance].get(name, f"{instance}.{name.lower()}")
 
     table = TRANSISTORS_NC3 if slug == "output_stage_nc3" else TRANSISTORS
-    return [gd.Device(f"{instance}.{ref}", node(g), node(d), node(s), node(b)) for ref, g, d, s, b in table]
+    return [gd.Device(f"{instance}.{ref}", node(g), node(d), node(s), node(b)) for ref, g, d, s, b in table + extra]
 
 
 def node_names(slug: str) -> list[str]:
@@ -255,11 +258,14 @@ def node_names(slug: str) -> list[str]:
     return list(dict.fromkeys(out))
 
 
-def soa_summary(t, traces: dict[str, list[float]], slug: str, instance: str) -> tuple[int, int]:
+def soa_summary(
+    t, traces: dict[str, list[float]], slug: str, instance: str,
+    extra: tuple[tuple[str, str, str, str, str], ...] = (),
+) -> tuple[int, int]:
     """``(SOA.1 violations, SOA.3 rail violations)`` of one DUT instance over
     the whole trace. Limits are supplied per device and terminal; nothing is
     inferred from a device name."""
-    table = devices(slug, instance)
+    table = devices(slug, instance, extra)
     violations = len(gd.soa_check(t, traces, table, {d.name: LIMITS_5V for d in table}))
     nodes = {node for d in table for _, a, b in d.terminal_pairs() for node in (a, b)} - {GND}
     gd._validated(t, {name: traces[name] for name in [*sorted(nodes), "vddh"]})
@@ -404,10 +410,25 @@ def evaluate(slug: str, traces_dir: Path, vddh: float) -> dict[str, float]:
     if not paths:
         raise BenchError(f"{traces_dir}: no trace file was exported")
     t, traces = read_wrdata(paths[0])
+    return evaluate_traces(slug, t, traces, vddh)
+
+
+def evaluate_traces(
+    slug: str, t: list[float], traces: dict[str, list[float]], vddh: float,
+    extra: tuple[tuple[str, str, str, str, str], ...] = (),
+) -> dict[str, float]:
+    """Derived measurements for one PVT point, from the export :func:`read_wrdata` parsed.
+
+    ``traces`` gains a ground column in place: ``wrdata`` exports no node 0
+    and every device table names it. A caller that measures the same samples
+    again, as the sizing sweep does, keeps using the mapping. ``extra`` adds
+    devices to every instance's SOA grading (see :func:`devices`); the recorded
+    bench passes none.
+    """
     traces[GND] = [0.0] * len(t)
     out: dict[str, float] = {"soa_violations": 0.0, "soa_rail_violations": 0.0}
     for instance in INSTANCES[slug]:
-        violations, off_rail = soa_summary(t, traces, slug, instance)
+        violations, off_rail = soa_summary(t, traces, slug, instance, extra)
         out["soa_violations"] += violations
         out["soa_rail_violations"] += off_rail
     if slug == "output_stage_forced":
