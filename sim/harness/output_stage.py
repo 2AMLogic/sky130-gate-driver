@@ -986,10 +986,13 @@ def collect_grid(slug: str, run_dir: Path) -> int:
         )
         record["trace_sha256"] = {result.point.corner_id: digest for result, _, _, digest in collected if digest}
         if slug == "output_stage_nc3":
-            control = {name: tb.checks[name] for name in CONTROL_CHECKS}
+            tripped = {
+                failure["at"] for failure in record["checks"]["failures"]
+                if failure["measurement"] in CONTROL_CHECKS
+            }
             record["control_silent_points"] = [
-                result.point.corner_id for result in results if result.status == "ok"
-                and not report_mod.evaluate_checks(control, [result], record["summary"], record["sensitivity"])
+                result.point.corner_id for result in results
+                if result.status == "ok" and result.point.corner_id not in tripped
             ]
         report_mod.write_netlist_snapshot(tb, tb.experiment_dir, record_id)
         path = write_grid_record(record, tb.experiment_dir)

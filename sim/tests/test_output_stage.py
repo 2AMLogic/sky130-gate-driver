@@ -879,20 +879,40 @@ class GridP45(unittest.TestCase):
             self.assertEqual(code, 2)
             self.assertIn("holds no rendered request", errors)
 
+    def test_control_checks_are_pointwise_with_one_bound_at_every_point(self):
+        tb = tb_mod.load(SIM_DIR / "output_stage_nc3")
+        every = ost.every_point_checks(tb)
+        whole_grid = set(tb_mod.LIMIT_KEYS) - {"min", "max"}
+        for name in ost.CONTROL_CHECKS:
+            self.assertIn(name, tb.checks, name)
+            self.assertEqual(every[name], tb.checks[name], name)
+            self.assertTrue({"min", "max"} & set(tb.checks[name]), name)
+            self.assertFalse(whole_grid & set(tb.checks[name]), name)
+
     def test_nc3_record_names_the_points_where_the_control_does_not_fail(self):
         slug = "output_stage_nc3"
         tb = tb_mod.load(SIM_DIR / slug)
-        passing = dict.fromkeys(tb.measure, 0.0)
-        passing.update({"t_pd_s": 6e-9, "t_r_s": 9e-9, "t_f_s": 9e-9, "q_rise_frac_min": 1.0,
-                        "q_rise_frac_max": 1.0, "q_fall_frac_min": 1.0, "q_fall_frac_max": 1.0})
-        broken = {**passing, "t_dt_min_s": 3e-9, "q_st_hl_c": 0.0}  # a variant that behaves
+        behaving = {**dict.fromkeys(tb.measure, 0.0), "t_pd_s": 6e-9, "t_r_s": 9e-9, "t_f_s": 9e-9,
+                    "t_dt_min_s": 3e-9, "q_rise_frac_min": 1.0, "q_rise_frac_max": 1.0,
+                    "q_fall_frac_min": 1.0, "q_fall_frac_max": 1.0}
+        tripping = {**behaving, "t_dt_min_s": -3e-9, "gate_overlap_count": 2.0, "q_st_hl_c": 0.7e-9}
+        silent = {
+            "sf_125c_5.50v": behaving,
+            "fs_125c_5.50v": {**behaving, "soa_violations": 3.0},
+        }
+        alone = {
+            "sf_125c_5.00v": ({**behaving, "t_dt_min_s": 1e-9}, "t_dt_min_s min=2.000000e-09 (got 1.000000e-09)"),
+            "sf_125c_4.50v": ({**behaving, "gate_overlap_count": 1.0}, "gate_overlap_count max=0 (got 1)"),
+            "fs_125c_4.50v": ({**behaving, "q_st_lh_c": 0.3e-9}, "q_st_lh_c max=2.500000e-10 (got 3.000000e-10)"),
+            "fs_125c_5.00v": ({**behaving, "q_st_hl_c": 0.3e-9}, "q_st_hl_c max=2.500000e-10 (got 3.000000e-10)"),
+        }
+        measured_by_corner = {**silent, **{corner: values for corner, (values, _) in alone.items()}}
 
         def measured(_slug, traces_dir, _vdd):
-            return broken if traces_dir.parent.name == "sf_125c_5.50v" else {
-                **passing, "t_dt_min_s": -3e-9, "gate_overlap_count": 2.0, "q_st_hl_c": 0.7e-9}
+            return measured_by_corner.get(traces_dir.parent.name, tripping)
 
         with self.fixture(slug) as (root, pdk, run):
-            self.fleet_run(run)
+            self.fleet_run(run, failing=("sf_27c_4.50v",))
             errors = io.StringIO()
             with (
                 patch.object(ost, "evaluate", side_effect=measured),
@@ -903,18 +923,30 @@ class GridP45(unittest.TestCase):
                 code = ost.collect_grid(slug, run)
             record = next((root / slug / "records").glob("*.md")).read_text()
             self.assertEqual(code, 1)
-            self.assertIn("**Status**: fail", record)
             head, rest = record.split("## Points\n", 1)
-            misses = rest.split("### Misses by point\n", 1)[1].split("\n### ", 1)[0]
-            dt = "t_dt_min_s min=2.000000e-09 (got -3.000000e-09)"
-            self.assertEqual(head.count(dt), 44)  # the Result section: every point but the broken one
-            self.assertEqual(len(misses.strip().splitlines()), 44)
-            self.assertNotIn("sf_125c_5.50v", misses)
-            self.assertIn("- `tt_27c_5.00v`: " + dt + "; gate_overlap_count max=0 (got 2)", misses)
-            self.assertIn("### NC-3 control", rest)
-            self.assertIn("at 44 of 45 measured points. Points where it does not: sf_125c_5.50v.", rest)
+            points, tail = rest.split("### Misses by point\n", 1)
+            misses = tail.split("\n### ", 1)[0]
+            control = tail.split("### NC-3 control\n\n", 1)[1].split("\n## ", 1)[0]
+            self.assertIn("**Status**: error", head)
+            self.assertIn("**ERROR** — 1 of 45 simulation points did not complete successfully", head)
+            self.assertIn("- `sf_27c_4.50v` failed: klt sim unit status error", head)
+            self.assertIn("- `sf_27c_4.50v` failed — klt sim unit status error\n", points)
             self.assertIn("Known-bad control over grid P45", head)
             self.assertNotIn("N0 column away from N0", rest)
+            dt = "t_dt_min_s min=2.000000e-09 (got -3.000000e-09)"
+            self.assertEqual(head.count(dt), 38)
+            self.assertEqual(len(misses.strip().splitlines()), 43)
+            self.assertIn("- `tt_27c_5.00v`: " + dt + "; gate_overlap_count max=0 (got 2)", misses)
+            self.assertIn("- `fs_125c_5.50v`: soa_violations max=0 (got 3)\n", misses)
+            self.assertNotIn("sf_125c_5.50v", misses)
+            self.assertNotIn("sf_27c_4.50v", misses)
+            for corner, (_, miss) in alone.items():
+                self.assertIn(f"- `{corner}`: {miss}\n", misses)
+            self.assertEqual(
+                control,
+                "The known-bad variant fails DT.1, the overlap check or ST.1 at 42 of 44 measured points. "
+                "Points where it does not: fs_125c_5.50v, sf_125c_5.50v.\n",
+            )
 
 
 #: The single-point records of the committed netlist that the grid must read as.
