@@ -595,5 +595,302 @@ class ComponentBench(unittest.TestCase):
         self.assertTrue({"t_dt_min_s", "gate_overlap_count"} <= self.failed_checks("output_stage", measured))
 
 
+def grid_results(slug, **at_n0):
+    """45 ``ok`` results that pass every check, with ``at_n0`` applied at N0."""
+    tb = tb_mod.load(SIM_DIR / slug)
+    passing = dict.fromkeys(tb.measure, 1.0)
+    passing.update({
+        "t_pd_s": 1e-8, "t_pd_lh_s": 9e-9, "t_pd_hl_s": 1e-8, "t_r_s": 9e-9, "t_f_s": 8e-9,
+        "t_dt_min_s": 3e-9, "gate_overlap_count": 0.0, "q_st_lh_c": 0.0, "q_st_hl_c": 0.0,
+        "soa_violations": 0.0, "soa_rail_violations": 0.0, "out_low_v": 0.0, "hold_low_violations": 0.0,
+        "out_peak_en0_v": 0.0, "i_peak_sink_a": 0.3, "r_on_pullup_ohm": 5.0, "r_on_pulldown_ohm": 5.0,
+        "out_high_v": 5.0, "en_out_high_v": 5.0, "en_out_low_v": 0.0,
+    })
+    results = []
+    for point in gd.p45_grid():
+        measured = {**passing, **(at_n0 if ost.is_n0(point, tb.nominal_supply_v) else {})}
+        results.append(runner_mod.PointResult(point, status="ok", measurements=measured))
+    return tb, results
+
+
+class GridP45(unittest.TestCase):
+    """The grid path: the two-column grading, the fleet deck, render and collect."""
+
+    def test_every_point_column_replaces_only_the_rows_with_two_columns(self):
+        for slug in ost.INSTANCES:
+            tb = tb_mod.load(SIM_DIR / slug)
+            every = ost.every_point_checks(tb)
+            with self.subTest(slug=slug):
+                self.assertEqual(list(every), list(tb.checks))
+                for name, check in tb.checks.items():
+                    if name not in ost.EVERY_POINT[slug]:
+                        self.assertEqual(every[name], check, name)  # one bound at every point
+                        continue
+                    self.assertEqual(set(every[name]), set(check), name)
+                    for kind in ("min", "max"):
+                        if kind in check:
+                            looser = 2 * check[kind] if kind == "max" else 0.5 * check[kind]
+                            self.assertAlmostEqual(every[name][kind], looser, delta=0.006, msg=name)
+                            self.assertIn("every point", every[name]["description"])
+        every = ost.every_point_checks(tb_mod.load(SIM_DIR / "output_stage"))
+        self.assertEqual((every["t_pd_s"]["max"], every["t_r_s"]["max"], every["t_f_s"]["max"],
+                          every["t_pd_mismatch_s"]["max"]), (5e-8, 4e-8, 4e-8, 1e-8))
+        forced = ost.every_point_checks(tb_mod.load(SIM_DIR / "output_stage_forced"))
+        self.assertEqual((forced["i_peak_source_a"]["min"], forced["i_peak_sink_a"]["min"],
+                          forced["r_on_pullup_ohm"]["max"], forced["r_on_pulldown_ohm"]["max"]),
+                         (0.15, 0.12, 20, 20))
+
+    def test_grade_reads_n0_against_the_n0_column_and_the_rest_against_every_point(self):
+        tb = tb_mod.load(SIM_DIR / "output_stage")
+        _, results = grid_results("output_stage")
+        for result in results:
+            result.measurements["t_pd_mismatch_s"] = 6e-9  # inside 10 ns, outside the 5 ns N0 bound
+        results[7].measurements["t_dt_min_s"] = 1.9e-9  # DT.1 has one bound at every point
+        n0 = [r for r in results if ost.is_n0(r.point, tb.nominal_supply_v)]
+        self.assertEqual([r.point.corner_id for r in n0], ["tt_27c_5.00v"])
+        self.assertEqual(results[7].point.corner_id, "tt_125c_5.00v")
+        summary = report_mod.summarize(results, list(tb.measure))
+        failures = ost.grade(tb, results, summary, {})
+        self.assertEqual(
+            sorted((f["measurement"], f["at"]) for f in failures),
+            [("t_dt_min_s", "tt_125c_5.00v"), ("t_pd_mismatch_s", "tt_27c_5.00v")],
+        )
+        # The same grid read against the N0 column everywhere would be 45 misses.
+        self.assertEqual(len(report_mod.evaluate_checks(tb.checks, results, summary, {})), 46)
+
+    def test_is_n0_is_the_nominal_point_only(self):
+        points = {(p.corner.name, p.temp_c, p.vdd): p for p in gd.p45_grid()}
+        self.assertTrue(ost.is_n0(points[("tt", 27.0, 5.0)], 5.0))
+        for key in (("ff", 27.0, 5.0), ("tt", -40.0, 5.0), ("tt", 27.0, 5.5)):
+            self.assertFalse(ost.is_n0(points[key], 5.0), key)
+
+    @contextmanager
+    def fixture(self, slug):
+        """A throwaway ``sim/`` holding ``slug``'s bench over a PDK fixture,
+        with the grid already rendered into ``run``; yields ``(root, pdk, run)``."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shutil.copytree(SIM_DIR / slug / "testbench", root / slug / "testbench")
+            (root / "model.lib").write_text("library bytes")
+            (root / "SOURCES").write_text("open_pdks aaa\n")
+            dut = root / "design" / "output_stage.spice"
+            dut.parent.mkdir()
+            shutil.copy(DUT, dut)
+            pdk = Pdk("fixture", root, "fixture", "test", "model.lib")
+            run = root / slug / "_build" / "grid"
+            with (
+                patch.object(ost, "SIM_DIR", root), patch.object(ost, "REPO_ROOT", root),
+                patch.object(ost, "DUT_PATH", dut), patch.object(ost, "find_pdk", return_value=pdk),
+                patch.object(ost.cli, "ngspice_version", return_value="ngspice-47"),
+                redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(ost.render_grid(slug, run), 0)
+                yield root, pdk, run
+
+    def test_fleet_deck_is_self_contained(self):
+        with self.fixture("output_stage") as (root, pdk, run):
+            tb = tb_mod.load(root / "output_stage")
+            point = gd.p45_grid()[4]
+            deck = (run / "tt_27c_5.00v.spice").read_text()
+            self.assertEqual(deck, ost.fleet_deck(tb, pdk, point, ost.read_dut()[0]))
+            self.assertIn('.lib "$PDK_ROOT/fixture/model.lib" tt', deck)
+            self.assertNotIn(str(root), deck)
+            self.assertNotIn(".include", deck)
+            fragment = tb.captured_netlist().decode().rstrip("\n")
+            self.assertIn(fragment, deck)  # inlined where the local deck would include it
+            self.assertEqual(deck.count("wrdata traces/0.dat"), 1)
+            self.assertLess(deck.index("tran 0.2n 22u 0 0.2n"), deck.index("wrdata traces/0.dat"))
+            self.assertIn(".subckt output_stage IN EN VDDH GND OUT", deck)
+            self.assertIn(ost.read_dut()[0].decode().rstrip("\n"), deck)
+
+    def test_render_covers_the_grid_and_names_what_ran(self):
+        with self.fixture("output_stage_forced") as (root, pdk, run):
+            grid = [point.corner_id for point in gd.p45_grid()]
+            self.assertEqual(sorted(path.stem for path in run.glob("*.spice")), sorted(grid))
+            request = json.loads((run / "request.json").read_text())
+            self.assertEqual([deck["id"] for deck in request["decks"]], grid)
+            self.assertEqual(request["backend"], "batch")
+            self.assertEqual(request["models"], {"pdk": "fixture"})
+            self.assertTrue(all(deck["outputs"] == ["traces/0.dat"] for deck in request["decks"]))
+            self.assertEqual({deck["timeout_s"] for deck in request["decks"]}, {ost.FLEET["output_stage_forced"][0]})
+            rendered = json.loads((run / "rendered.json").read_text())
+            self.assertEqual(rendered["grid"], grid)
+            self.assertEqual(rendered["dut_sha256"], hashlib.sha256(ost.read_dut()[0]).hexdigest())
+            self.assertEqual(rendered["library_sha256"], hashlib.sha256(b"library bytes").hexdigest())
+            self.assertEqual((rendered["sources_line"], rendered["experiment"]), ("open_pdks aaa", "output_stage_forced"))
+            self.assertFalse((root / "output_stage_forced" / "records").exists())
+
+    def fleet_run(self, run, report_units_overrides=None, failing=()):
+        """Write the report and unit directories of a fleet run in which every
+        unit passed except the ids in ``failing`` (status ``error``)."""
+        request = json.loads((run / "request.json").read_text())
+        units = []
+        for deck in request["decks"]:
+            unit_dir = run / "out" / deck["id"]
+            unit_dir.mkdir(parents=True)
+            (unit_dir / "traces").mkdir()
+            (unit_dir / "traces" / "0.dat").write_text("trace\n")
+            (unit_dir / "stdout.bin").write_bytes(f"* {deck['id']}\n".encode())
+            status = "error" if deck["id"] in failing else "pass"
+            units.append({
+                "id": deck["id"], "status": status, "duration_s": 1.5,
+                "deck_sha256": hashlib.sha256((run / deck["deck"]).read_bytes()).hexdigest(),
+                "missing_outputs": [],
+            })
+        for unit_id, override in (report_units_overrides or {}).items():
+            next(u for u in units if u["id"] == unit_id).update(override)
+        report = {
+            "mode": "decks", "engine_version": "47", "status": "pass", "units": units,
+            "environment": {"remote": {
+                "job_id": "klt-sim-fixture", "state": "done", "instance_type": "m6i.4xlarge",
+                "elapsed_seconds": 12.0, "runner_klt_version": "0.10.0",
+                "worker_environment": {"pdk": {"stamp_text": "open_pdks aaa"},
+                                       "pdk_stamp_comparison": {"status": "match"}},
+            }},
+        }
+        (run / "report.json").write_text(json.dumps(report))
+        return report
+
+    def collect(self, slug, root, measured):
+        errors = io.StringIO()
+        with (
+            patch.object(ost, "evaluate", side_effect=lambda s, d, v: dict(measured)),
+            patch.object(ost, "find_pdk", return_value=Pdk("fixture", root, "fixture", "test", "model.lib")),
+            patch.object(ost.cli, "ngspice_version", return_value="ngspice-47"),
+            redirect_stdout(io.StringIO()), redirect_stderr(errors),
+        ):
+            code = ost.main(["collect", slug, str(root / slug / "_build" / "grid")])
+        records = root / slug / "records"
+        return code, errors.getvalue(), sorted(records.glob("*.md")) if records.exists() else []
+
+    def test_collect_writes_one_record_with_every_point_and_the_two_column_grading(self):
+        slug = "output_stage"
+        tb, results = grid_results(slug)
+        passing = results[0].measurements
+        with self.fixture(slug) as (root, pdk, run):
+            self.fleet_run(run, failing=("ff_27c_5.00v",))
+            report = json.loads((run / "report.json").read_text())
+            for unit in report["units"]:
+                if unit["id"] == "ss_27c_5.00v":
+                    unit["deck_sha256"] = "0" * 64
+            (run / "report.json").write_text(json.dumps(report))
+            shutil.rmtree(run / "out" / "fs_27c_5.00v")  # a unit the fleet never returned
+            measured = {**passing, "t_pd_mismatch_s": 6e-9}
+            code, errors, records = self.collect(slug, root, measured)
+            self.assertEqual(code, 1)  # three points did not complete: an error record, exit 1
+            self.assertEqual(len(records), 1)
+            text = records[0].read_text()
+            head, rest = text.split("## Points\n", 1)
+            points, tail = rest.split("## Raw evidence", 1)
+            self.assertIn("**Status**: error", head)
+            self.assertIn("**Experiment**: output_stage", head)
+            self.assertIn("Full PVT matrix.", head)
+            self.assertIn("Component evidence for the output stage alone over grid P45", head)
+            self.assertIn("**SOURCES line**: open_pdks aaa", head)
+            self.assertIn("Fleet job**: klt-sim-fixture (done, m6i.4xlarge, 12.0 s); runner klt 0.10.0", head)
+            self.assertIn("Worker PDK**: open_pdks aaa; klt stamp comparison match", head)
+            self.assertIn("Grading**: Every point against the every-point column", head)
+            self.assertIn("t_pd_s max 5e-08 every point, max 2.5e-08 at N0", head)
+            self.assertIn(f"Library sha256**: {hashlib.sha256(b'library bytes').hexdigest()}", head)
+            self.assertIn("**DUT sha256**: " + hashlib.sha256(ost.read_dut()[0]).hexdigest(), head)
+            self.assertIn("- ngspice: ngspice-47 (batch worker)", tail)
+            self.assertEqual(points.count(" ok: "), 42)
+            self.assertIn("- `tt_27c_5.00v` ok: t_pd_s=1e-08 t_pd_lh_s=9e-09", points)
+            self.assertIn("t_pd_mismatch_s=6e-09", points)
+            for unit_id, why in (
+                ("ff_27c_5.00v", "klt sim unit status error"),
+                ("ss_27c_5.00v", "deck SHA-256 does not match the klt sim report"),
+                ("fs_27c_5.00v", "trace export missing"),
+            ):
+                self.assertIn(f"- `{unit_id}` failed: {why}", head)  # the ERROR section
+                self.assertIn(f"- `{unit_id}` failed — {why}", points)
+            # N0's 6 ns misses the 5 ns N0 bound; the other 41 measured points pass against 10 ns
+            miss = "t_pd_mismatch_s max=5.000000e-09 (got 6.000000e-09)"
+            self.assertEqual(head.count(miss), 1)
+            self.assertNotIn("t_dt_min_s", head)
+            self.assertIn("### Misses by point\n\n- `tt_27c_5.00v`: " + miss + "\n", points)
+            informational = points.split("### N0 column away from N0 (informational, not a spec miss)", 1)[1]
+            self.assertIn("- " + miss + " at 41 point(s): tt_-40c_4.50v, ", informational)
+            self.assertNotIn("tt_27c_5.00v", informational.split("\n", 3)[3])
+            self.assertNotIn("grid P45 and mismatch Monte Carlo evidence is downstream", head)
+            bundle = root / slug / "corners" / records[0].stem
+            self.assertFalse((bundle / "INCOMPLETE").exists())
+            self.assertTrue((bundle / "frozen" / "tb.json").is_file())
+            self.assertEqual((bundle / "tt_27c_5.00v.log").read_text(), "* tt_27c_5.00v\n\n")
+            self.assertEqual((bundle / "tt_27c_5.00v.spice").read_text(), (run / "tt_27c_5.00v.spice").read_text())
+            self.assertEqual(len(list((bundle / "frozen").iterdir())), 2)
+            # append-only: the same record id is never rewritten
+            with self.assertRaises(report_mod.RecordExists):
+                ost.write_grid_record({"record_id": records[0].stem}, root / slug)
+
+    def test_collect_refuses_a_bench_that_changed_since_render(self):
+        with self.fixture("output_stage_forced") as (root, pdk, run):
+            self.fleet_run(run)
+            (root / "design" / "output_stage.spice").write_text(".subckt output_stage IN EN VDDH GND OUT\n.ends\n")
+            code, errors, records = self.collect("output_stage_forced", root, {"i_peak_source_a": 0.6})
+            self.assertEqual(code, 1)
+            self.assertIn("the bench changed since the decks were rendered (DUT", errors)
+            self.assertEqual(records, [])
+            self.assertFalse((root / "output_stage_forced" / "corners").exists())
+
+    def test_collect_refuses_a_worker_on_another_pdk_revision(self):
+        with self.fixture("output_stage_forced") as (root, pdk, run):
+            report = self.fleet_run(run)
+            report["environment"]["remote"]["worker_environment"]["pdk"]["stamp_text"] = "open_pdks zzz"
+            (run / "report.json").write_text(json.dumps(report))
+            code, errors, records = self.collect("output_stage_forced", root, {"i_peak_source_a": 0.6})
+            self.assertEqual(code, 1)
+            self.assertIn("ran another PDK revision ['open_pdks zzz'], not 'open_pdks aaa'", errors)
+            self.assertEqual(records, [])
+
+    def test_collect_stops_before_reserving_when_the_run_is_incomplete(self):
+        with self.fixture("output_stage_forced") as (root, pdk, run):
+            code, errors, _ = self.collect("output_stage_forced", root, {})
+            self.assertEqual(code, 1)
+            self.assertIn("report.json is missing", errors)
+            self.assertFalse((root / "output_stage_forced" / "corners").exists())
+            shutil.rmtree(run)
+            code, errors, _ = self.collect("output_stage_forced", root, {})
+            self.assertEqual(code, 2)
+            self.assertIn("holds no rendered request", errors)
+
+    def test_nc3_record_names_the_points_where_the_control_does_not_fail(self):
+        slug = "output_stage_nc3"
+        tb = tb_mod.load(SIM_DIR / slug)
+        passing = dict.fromkeys(tb.measure, 0.0)
+        passing.update({"t_pd_s": 6e-9, "t_r_s": 9e-9, "t_f_s": 9e-9, "q_rise_frac_min": 1.0,
+                        "q_rise_frac_max": 1.0, "q_fall_frac_min": 1.0, "q_fall_frac_max": 1.0})
+        broken = {**passing, "t_dt_min_s": 3e-9, "q_st_hl_c": 0.0}  # a variant that behaves
+
+        def measured(_slug, traces_dir, _vdd):
+            return broken if traces_dir.parent.name == "sf_125c_5.50v" else {
+                **passing, "t_dt_min_s": -3e-9, "gate_overlap_count": 2.0, "q_st_hl_c": 0.7e-9}
+
+        with self.fixture(slug) as (root, pdk, run):
+            self.fleet_run(run)
+            errors = io.StringIO()
+            with (
+                patch.object(ost, "evaluate", side_effect=measured),
+                patch.object(ost, "find_pdk", return_value=pdk),
+                patch.object(ost.cli, "ngspice_version", return_value="ngspice-47"),
+                redirect_stdout(io.StringIO()), redirect_stderr(errors),
+            ):
+                code = ost.collect_grid(slug, run)
+            record = next((root / slug / "records").glob("*.md")).read_text()
+            self.assertEqual(code, 1)
+            self.assertIn("**Status**: fail", record)
+            head, rest = record.split("## Points\n", 1)
+            misses = rest.split("### Misses by point\n", 1)[1].split("\n### ", 1)[0]
+            dt = "t_dt_min_s min=2.000000e-09 (got -3.000000e-09)"
+            self.assertEqual(head.count(dt), 44)  # the Result section: every point but the broken one
+            self.assertEqual(len(misses.strip().splitlines()), 44)
+            self.assertNotIn("sf_125c_5.50v", misses)
+            self.assertIn("- `tt_27c_5.00v`: " + dt + "; gate_overlap_count max=0 (got 2)", misses)
+            self.assertIn("### NC-3 control", rest)
+            self.assertIn("at 44 of 45 measured points. Points where it does not: sf_125c_5.50v.", rest)
+            self.assertIn("Known-bad control over grid P45", head)
+            self.assertNotIn("N0 column away from N0", rest)
+
+
 if __name__ == "__main__":
     unittest.main()

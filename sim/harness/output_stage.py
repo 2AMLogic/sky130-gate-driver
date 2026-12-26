@@ -777,31 +777,44 @@ def fleet_lines(report: dict) -> dict[str, str]:
     stamps = sorted({
         (job.get("worker_environment") or {}).get("pdk", {}).get("stamp_text") or "no stamp" for job in jobs
     })
-    comparisons = sorted({(job.get("worker_environment") or {}).get("pdk_stamp_comparison", {}).get("status") or "none" for job in jobs})
+    comparisons = sorted({
+        str((job.get("worker_environment") or {}).get("pdk_stamp_comparison", {}).get("status") or "none")
+        for job in jobs
+    })
     versions = sorted({str(job.get("runner_klt_version")) for job in jobs})
     return {
         "Fleet job": f"{ids} ({states}); runner klt {', '.join(versions)}",
-        "Worker PDK": f"{'; '.join(stamps)}; stamp comparison {', '.join(comparisons)} (--require-pdk-match)",
+        "Worker PDK": f"{'; '.join(stamps)}; klt stamp comparison {', '.join(comparisons)}; "
+        "collect requires every stamp to be this install's SOURCES line",
     }
 
 
 def render_grid_record(record: dict) -> str:
-    """The core's record followed by the grid's own sections: every point's
-    derived values, the N0 column read away from N0, and the NC-3 verdict."""
+    """The core's record with the grid's own sections, ahead of its raw
+    evidence: every point's derived values, the misses by point, the N0
+    column read away from N0, and the NC-3 verdict."""
     lines = ["", "## Points", "", "Derived measurements per point (SI units), in grid order:", ""]
     for point in record["points"]:
         values = " ".join(f"{name}={value:.6g}" for name, value in point["measurements"].items())
         tail = f" — {point['message']}" if point.get("message") else ""
         lines.append(f"- `{point['corner_id']}` {point['status']}: {values}{tail}" if values
                      else f"- `{point['corner_id']}` {point['status']}{tail}")
-    informational = record.get("n0_column_away_from_n0") or []
-    if informational:
+    by_point: dict[str, list[str]] = {}
+    for failure in record["checks"]["failures"]:
+        by_point.setdefault(str(failure.get("at", "grid")), []).append(report_mod.describe_failure(failure))
+    if by_point:
+        lines += ["", "### Misses by point", ""]
+        lines += [f"- `{corner}`: " + "; ".join(rows) for corner, rows in sorted(by_point.items())]
+    by_row: dict[str, list[str]] = {}
+    for failure in record.get("n0_column_away_from_n0") or []:
+        by_row.setdefault(report_mod.describe_failure(failure), []).append(str(failure["at"]))
+    if by_row:
         lines += [
             "", "### N0 column away from N0 (informational, not a spec miss)", "",
-            "Read against the N0 bounds, these rows would miss at points other than N0; the "
-            "every-point column is what grades them.", "",
+            "Read against the N0 bounds at the 44 points other than N0, the rows with two columns "
+            "would miss as follows; the every-point column is what grades them there:", "",
         ]
-        lines += [f"- {report_mod.describe_failure(failure)}" for failure in informational]
+        lines += [f"- {row} at {len(points)} point(s): {', '.join(points)}" for row, points in by_row.items()]
     if "control_silent_points" in record:
         silent = record["control_silent_points"]
         measured = sum(1 for p in record["points"] if p["status"] == "ok")
@@ -811,7 +824,10 @@ def render_grid_record(record: dict) -> str:
             f"{measured} measured points."
             + (f" Points where it does not: {', '.join(silent)}." if silent else " It fails at every point."),
         ]
-    return report_mod.render_markdown(record) + "\n".join(lines) + "\n"
+    text = report_mod.render_markdown(record)
+    sections = "\n".join(lines) + "\n"
+    marker = "\n## Raw evidence"
+    return text.replace(marker, "\n" + sections + marker, 1) if marker in text else text + sections
 
 
 def collect_grid(slug: str, run_dir: Path) -> int:
@@ -857,6 +873,16 @@ def collect_grid(slug: str, run_dir: Path) -> int:
         return 1
     report = json.loads((run_dir / "report.json").read_text())
     units = report_units(report)
+    jobs = report_jobs(report)
+    foreign = sorted({
+        job["worker_environment"]["pdk"]["stamp_text"] for job in jobs
+        if (job.get("worker_environment") or {}).get("pdk", {}).get("stamp_text")
+        and job["worker_environment"]["pdk"]["stamp_text"] != pdk.version
+    })
+    if foreign:
+        print(f"error: a batch worker ran another PDK revision {foreign}, not {pdk.version!r}; "
+              "record not written", file=sys.stderr)
+        return 1
     collected = [collected_point(slug, run_dir, deck, point, units.get(deck["id"])) for deck, point in zip(decks, points)]
     results = [result for result, _, _ in collected]
     for result in results:
@@ -874,8 +900,9 @@ def collect_grid(slug: str, run_dir: Path) -> int:
             result.log_path = bundle / result.log
             result.deck_path.write_bytes(deck_bytes)
             result.log_path.write_text(log)
-        wall = sum(float(job.get("elapsed_seconds") or 0.0) for job in report_jobs(report))
+        wall = sum(float(job.get("elapsed_seconds") or 0.0) for job in jobs)
         engine = report.get("engine_version")
+        notes = [note for note in tb.evidence.notes if not note.startswith("Limits are the proposed N0 column")]
         extra = {
             **tb.evidence.extra,
             "DUT sha256": dut_digest,
@@ -893,7 +920,7 @@ def collect_grid(slug: str, run_dir: Path) -> int:
             replace(tb, checks=every_point_checks(tb)), pdk, points, results,
             f"ngspice-{engine} (batch worker)" if engine else rendered["ngspice"],
             REPO_ROOT, record_id, started, wall, claim=GRID_CLAIM[slug], git=git,
-            evidence_dir=bundle, extensions=replace(tb.evidence, extra=extra), toolchain=tc_summary,
+            evidence_dir=bundle, extensions=replace(tb.evidence, extra=extra, notes=notes), toolchain=tc_summary,
         )
         n0 = {result.point.corner_id for result in results if is_n0(result.point, tb.nominal_supply_v)}
         away = [result for result in results if result.point.corner_id not in n0]
@@ -904,7 +931,8 @@ def collect_grid(slug: str, run_dir: Path) -> int:
             record["status"] = "fail" if record["checks"]["failures"] else "pass"
         record["checks"]["passed"] = not record["checks"]["failures"]
         record["n0_column_away_from_n0"] = report_mod.evaluate_checks(
-            tb.checks, away, record["summary"], record["sensitivity"]
+            {name: tb.checks[name] for name in EVERY_POINT.get(slug, {})}, away,
+            record["summary"], record["sensitivity"],
         )
         if slug == "output_stage_nc3":
             control = {name: tb.checks[name] for name in CONTROL_CHECKS}
