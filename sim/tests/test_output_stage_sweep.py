@@ -1,7 +1,7 @@
 """Hermetic tests for the GNB sizing sweep (``sim/output_stage_sweep/sweep.py``):
 the ``base`` control and the stimulus time compression, on which every row of
-the sweep tables depends, and the committed tables themselves, on which
-``design/output_stage.md`` rests.
+the sweep tables depends, the tabulation of a unit's export, and the committed
+tables themselves, on which ``design/output_stage.md`` rests.
 """
 
 from __future__ import annotations
@@ -17,14 +17,16 @@ from pathlib import Path
 from unittest import mock
 
 SIM_DIR = Path(__file__).resolve().parents[1]
-for path in (SIM_DIR, SIM_DIR / "output_stage_sweep"):
+for path in (SIM_DIR, SIM_DIR / "output_stage_sweep", SIM_DIR / "tests"):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
 import sweep  # noqa: E402
 from harness import output_stage as ost  # noqa: E402
+from harness import gate_driver as gd  # noqa: E402
 from harness.corners import build_grid, resolve_corners  # noqa: E402
 from harness.testbench import load  # noqa: E402
+from test_output_stage import timing_trace  # noqa: E402
 
 BENCH = SIM_DIR / "output_stage" / "testbench" / "output_stage_tb.spice"
 RESULTS = SIM_DIR / "output_stage_sweep" / "results"
@@ -164,6 +166,76 @@ class TabulateTest(unittest.TestCase):
                     self.assertEqual([legacy["worst_v"], measured["worst_v"]], ["5.6271"] * 2)
                     self.assertEqual([call.args[0].parent.name for call in measure.call_args_list],
                                      [old_id, measured_id])
+
+
+class MeasureTest(unittest.TestCase):
+    def test_each_row_parses_the_units_export_once(self):
+        """Every measurement column of the timing fixture's row, as the
+        two-read tabulation wrote it.
+
+        No node leaves the rails but the enable path's planted 100 mV, so the
+        base and the capacitor points read alike and only the four charge
+        tails fail.
+        """
+        row = {
+            "worst_v": "5.1000", "worst_at": "xenr.MP1 V_gd", "worst_node": "OUTENR", "over_5v5_count": 0,
+            "soa1_violations": 0, "soa3_violations": 0, "soa1_nodes": "", "gnb_peak_v": "0.0000",
+            "t_pd_ns": "5.000", "t_pd_lh_ns": "4.000", "t_pd_hl_ns": "5.000", "t_r_ns": "0.800",
+            "t_f_ns": "0.800", "t_pd_mismatch_ns": "1.000", "dt_min_ns": "3.000", "dt_lh_min_ns": "3.000",
+            "dt_hl_min_ns": "3.000", "q_st_max_pc": "0.00000",
+            "fails": "q_rise_frac_min q_rise_frac_max q_fall_frac_min q_fall_frac_max",
+            "node_excess_mv": "OUT:100",
+        }
+        self.assertEqual(set(row), set(sweep.FIELDS[4:]))
+        checks = load(SIM_DIR / "output_stage").checks
+        table = ost.TRANSISTORS
+        with tempfile.TemporaryDirectory() as scratch:
+            traces = Path(scratch) / "traces"
+            traces.mkdir()
+            (traces / "0.dat").write_text(timing_trace())
+            for name, rail in (("base", None), ("cvddh40", "vddh"), ("cgnd160", ost.GND)):
+                with self.subTest(point=name):
+                    with (
+                        mock.patch.object(ost, "read_wrdata", wraps=ost.read_wrdata) as read,
+                        mock.patch.object(gd, "terminal_stresses", wraps=gd.terminal_stresses) as stresses
+                    ):
+                        self.assertEqual(sweep.measure(traces, name, 5.0, checks), row)
+                    read.assert_called_once_with(traces / "0.dat")
+                    self.assertIs(ost.TRANSISTORS, table)
+                    capacitors = {d.name: (d.gate, d.drain) for call in stresses.call_args_list
+                                  for d in call.args[2] if "MCGNB" in d.name}
+                    self.assertEqual(capacitors, {} if rail is None else {
+                        f"{instance}.MCGNB": (f"{instance}.gnb", rail)
+                        for instance in ost.INSTANCES["output_stage"]
+                    })
+
+    def test_a_malformed_sample_fails_the_row_and_restores_the_device_table(self):
+        unit = "cvddh40__tt_27c_5.00v"
+        lines = timing_trace().splitlines()
+        fields = lines[30].split()
+        fields[2] = "nan"
+        lines[30] = " ".join(fields)
+        table = ost.TRANSISTORS
+        with tempfile.TemporaryDirectory() as scratch:
+            out = Path(scratch)
+            deck = out / f"{unit}.spice"
+            deck.write_text(f"* {unit}\n.end\n")
+            traces = out / "out" / unit / "traces"
+            traces.mkdir(parents=True)
+            (traces / "0.dat").write_text("\n".join(lines) + "\n")
+            (out / "request.json").write_text(json.dumps({"decks": [{"id": unit, "deck": deck.name}]}))
+            (out / "report.json").write_text(json.dumps({"units": [
+                {"id": unit, "status": "pass", "deck_sha256": hashlib.sha256(deck.read_bytes()).hexdigest()}
+            ]}))
+            with mock.patch.object(ost, "read_wrdata", wraps=ost.read_wrdata) as read:
+                sweep.tabulate(out, out / "table.csv")
+            (row,) = _rows(out / "table.csv")
+        self.assertEqual((row["point"], row["corner"], row["temp_c"], row["vddh_v"]), ("cvddh40", "tt", "27", "5.00"))
+        self.assertRegex(row["worst_at"], r"^FAILED: 0\.dat:31: non-finite v\(\w+\) sample 'nan'$")
+        self.assertEqual({column for column, value in row.items() if not value},
+                         set(sweep.FIELDS) - {"point", "corner", "temp_c", "vddh_v", "worst_at"})
+        read.assert_called_once()
+        self.assertIs(ost.TRANSISTORS, table)
 
 
 def _table(where) -> Path:

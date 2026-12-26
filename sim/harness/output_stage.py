@@ -404,6 +404,18 @@ def evaluate(slug: str, traces_dir: Path, vddh: float) -> dict[str, float]:
     if not paths:
         raise BenchError(f"{traces_dir}: no trace file was exported")
     t, traces = read_wrdata(paths[0])
+    return evaluate_traces(slug, t, traces, vddh)
+
+
+def evaluate_traces(
+    slug: str, t: list[float], traces: dict[str, list[float]], vddh: float
+) -> dict[str, float]:
+    """Derived measurements for one PVT point, from the export :func:`read_wrdata` parsed.
+
+    ``traces`` gains a ground column in place: ``wrdata`` exports no node 0
+    and every device table names it. A caller that measures the same samples
+    again, as the sizing sweep does, keeps using the mapping.
+    """
     traces[GND] = [0.0] * len(t)
     out: dict[str, float] = {"soa_violations": 0.0, "soa_rail_violations": 0.0}
     for instance in INSTANCES[slug]:

@@ -228,16 +228,19 @@ def render(
 
 
 def measure(traces_dir: Path, name: str, supply: float, checks: dict[str, dict]) -> dict:
-    """Extract the measurement columns from one unit's exported traces."""
+    """Extract the measurement columns from one unit's exported traces.
+
+    A unit exports one trace file, and it is parsed once: the bench
+    measurements and the peak-stress listing read the same samples.
+    """
     gate_limit = ost.LIMITS_5V["gs"]
     cap = POINTS[name][1]
     saved = ost.TRANSISTORS
     if cap:
         ost.TRANSISTORS = saved + (("MCGNB", "GNB", cap[0], cap[0], cap[0]),)
     try:
-        m = ost.evaluate(SLUG, traces_dir, supply)
         t, traces = ost.read_wrdata(traces_dir / "0.dat")
-        traces[ost.GND] = [0.0] * len(t)
+        m = ost.evaluate_traces(SLUG, t, traces, supply)
         table = [d for instance in ost.INSTANCES[SLUG] for d in ost.devices(SLUG, instance)]
     finally:
         ost.TRANSISTORS = saved

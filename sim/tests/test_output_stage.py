@@ -73,6 +73,33 @@ def gate_traces(pairs):
     return t, values["gn"], values["gp"]
 
 
+def timing_trace(overlap_on_enable=False) -> str:
+    """A ``wrdata`` export of the synthetic 5 V timing bench, one sample per ns.
+
+    Each path switches once in each direction. The ideal 5 nC edges carry 1 A
+    for 5 ns. One excess and one deficit are planted on each path.
+    """
+    slug = "output_stage"
+    tb = tb_mod.load(SIM_DIR / slug)
+    nodes = ost.node_names(slug)
+    currents = ost.let_vectors(tb.analyses)
+    lines = [" ".join(["time", *(f"v({node})" for node in nodes), *currents])]
+    for ns in range(101):
+        samples = dict.fromkeys(nodes, 0.0)
+        samples.update({
+            "vddh": 5.0, "indrv": 5.0 * (20 <= ns < 70), "enenr": 5.0 * (20 <= ns < 70),
+            "outdrv": 5.0 * (24 <= ns < 75), "outenr": 5.1 if 28 <= ns < 83 else -0.1,
+            "xdrv.gn": 0.0 if 20 <= ns < 74 else 5.0, "xdrv.gp": 0.0 if 23 <= ns < 71 else 5.0,
+            "xenr.gn": 0.0 if 24 <= ns < 81 else 5.0, "xenr.gp": 0.0 if 29 <= ns < 77 else 5.0,
+            "ip_xdrv": 1.10 * (24 <= ns < 29), "in_xdrv": 0.95 * (75 <= ns < 80),
+            "ip_xenr": 0.90 * (28 <= ns < 33), "in_xenr": 1.05 * (83 <= ns < 88),
+        })
+        if overlap_on_enable:
+            samples["xenr.gn"], samples["xenr.gp"] = samples["xenr.gp"], samples["xenr.gn"]
+        lines.append(" ".join([str(ns * 1e-9), *(str(samples[name]) for name in nodes + currents)]))
+    return "\n".join(lines) + "\n"
+
+
 class GateDeadTime(unittest.TestCase):
     def test_break_before_make_both_edges(self):
         t, gn, gp = gate_traces([("gn", 10e-9, 11e-9), ("gp", 14e-9, 15e-9),
@@ -544,30 +571,10 @@ class ComponentBench(unittest.TestCase):
         return {failure["measurement"] for failure in analysis["failures"]}
 
     def timing_measurements(self, overlap_on_enable=False):
-        # Each path switches once in each direction. The ideal 5 nC edges
-        # carry 1 A for 5 ns. Plant one excess and one deficit on each path.
-        slug = "output_stage"
-        tb = tb_mod.load(SIM_DIR / slug)
-        nodes = ost.node_names(slug)
-        currents = ost.let_vectors(tb.analyses)
         with tempfile.TemporaryDirectory() as tmp:
             trace_dir = Path(tmp)
-            with (trace_dir / "0.dat").open("w") as f:
-                print("time", *(f"v({node})" for node in nodes), *currents, file=f)
-                for ns in range(101):
-                    samples = dict.fromkeys(nodes, 0.0)
-                    samples.update({
-                        "vddh": 5.0, "indrv": 5.0 * (20 <= ns < 70), "enenr": 5.0 * (20 <= ns < 70),
-                        "outdrv": 5.0 * (24 <= ns < 75), "outenr": 5.1 if 28 <= ns < 83 else -0.1,
-                        "xdrv.gn": 0.0 if 20 <= ns < 74 else 5.0, "xdrv.gp": 0.0 if 23 <= ns < 71 else 5.0,
-                        "xenr.gn": 0.0 if 24 <= ns < 81 else 5.0, "xenr.gp": 0.0 if 29 <= ns < 77 else 5.0,
-                        "ip_xdrv": 1.10 * (24 <= ns < 29), "in_xdrv": 0.95 * (75 <= ns < 80),
-                        "ip_xenr": 0.90 * (28 <= ns < 33), "in_xenr": 1.05 * (83 <= ns < 88),
-                    })
-                    if overlap_on_enable:
-                        samples["xenr.gn"], samples["xenr.gp"] = samples["xenr.gp"], samples["xenr.gn"]
-                    print(ns * 1e-9, *(samples[name] for name in nodes + currents), file=f)
-            return ost.evaluate(slug, trace_dir, 5.0)
+            (trace_dir / "0.dat").write_text(timing_trace(overlap_on_enable))
+            return ost.evaluate("output_stage", trace_dir, 5.0)
 
     def test_data_and_enable_paths_and_both_charge_tails(self):
         slug = "output_stage"
@@ -593,6 +600,16 @@ class ComponentBench(unittest.TestCase):
         self.assertAlmostEqual(measured["t_dt_min_s"] * 1e9, -5.0)
         self.assertEqual(measured["gate_overlap_count"], 2.0)
         self.assertTrue({"t_dt_min_s", "gate_overlap_count"} <= self.failed_checks("output_stage", measured))
+
+    def test_parsed_traces_measure_as_the_directory_entry_point(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            trace_dir = Path(tmp)
+            (trace_dir / "0.dat").write_text(timing_trace())
+            t, traces = ost.read_wrdata(trace_dir / "0.dat")
+            self.assertNotIn(GND, traces)
+            measured = ost.evaluate_traces("output_stage", t, traces, 5.0)
+        self.assertEqual(measured, self.timing_measurements())
+        self.assertEqual(traces[GND], [0.0] * len(t))
 
 
 def grid_results(slug, **at_n0):
