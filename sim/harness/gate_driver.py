@@ -20,8 +20,8 @@ relations rather than plain bounds: the operating-supply gate
 on synthetic traces with analytically known answers and proves every planted
 fault is rejected. That suite establishes extractor correctness, never
 physical signoff: a limit a fixture supplies is a fixture value, and the
-block's own bounds live in ``spec/`` (status: proposed) -- none is defaulted
-here. Plain ``min`` / ``max`` bounds on a measured value are the generic
+block's own bounds live in ``spec/`` (each row's status is in
+``spec/target-spec.md`` §4) -- none is defaulted here. Plain ``min`` / ``max`` bounds on a measured value are the generic
 evaluator's job (``report.evaluate_checks`` over a ``PointResult``); the
 ``as_dict`` / ``summary`` shapes below feed it directly.
 
@@ -523,9 +523,9 @@ def hold_low_check(
 
     The peak is taken over every sample -- ramp transients and one-sample
     glitches included, never a settled value -- and must be below ``v_max``
-    (the proposed 0.2 V hold-low bound of spec FS.1 / UVL.5 / NC-1, supplied
-    by the caller). Crop the trace to the unpowered or below-release interval
-    first (:func:`crop`); whatever interval is passed is the interval checked.
+    (0.2 V in spec FS.1 / UVL.5, supplied by the caller). Crop to the interval
+    being checked (:func:`crop`). For UVL.5 / NC-2, check the rise before
+    first release and the fall below ``V_UVLO,F`` separately.
     """
     times, traces = _validated(t, {"v_out": v_out})
     v_max = _positive(v_max, "v_max")
@@ -545,7 +545,7 @@ def hold_low_check(
 class Device:
     """One transistor's terminals, each a node name into the trace mapping.
 
-    ``body`` is optional; when given, ``|V_BS|`` is checked like the others.
+    When ``body`` is given, the check uses the signed difference ``V_B - V_S``.
     """
 
     name: str
@@ -568,28 +568,36 @@ class Device:
 
 @dataclass(frozen=True)
 class TerminalStress:
-    """Peak absolute terminal difference of one device terminal, volts."""
+    """Peak absolute terminal difference and, for ``V_BS``, signed extrema.
+
+    ``signed_extrema`` stores the minimum and maximum as ``(voltage, time)``
+    pairs for grading the body junction.
+    """
 
     device: str
     terminal: str
     v_peak: float
     t_peak: float
+    signed_extrema: tuple[tuple[float, float], tuple[float, float]] | None = None
 
 
 @dataclass(frozen=True)
 class SoaViolation:
-    """One terminal whose peak stress exceeds its explicitly supplied limit."""
+    """One terminal whose stress goes outside an explicitly supplied bound."""
 
     device: str
     terminal: str
     v_peak: float
     limit_v: float
     t_peak: float
+    below_limit: bool = False
 
     def __str__(self) -> str:
+        measurement = "V_BS reached" if self.terminal == "bs" else f"|V_{self.terminal}| peaked at"
+        direction = "below" if self.below_limit else "above"
         return (
-            f"{self.device} |V_{self.terminal}| peaked at {self.v_peak:.4g} V at "
-            f"t={self.t_peak:.4g} s, above its {self.limit_v:.4g} V limit"
+            f"{self.device} {measurement} {self.v_peak:.4g} V at "
+            f"t={self.t_peak:.4g} s, {direction} its {self.limit_v:.4g} V limit"
         )
 
 
@@ -598,10 +606,7 @@ def terminal_stresses(
     traces: Mapping[str, Sequence[float]],
     devices: Sequence[Device],
 ) -> list[TerminalStress]:
-    """Peak ``|V_GS|``, ``|V_GD|``, ``|V_DS|`` (and ``|V_BS|``) of every device.
-
-    Each is the maximum absolute difference over the whole trace.
-    """
+    """Peak ``|V_GS|``, ``|V_GD|``, ``|V_DS|`` and both signed ``V_BS`` extrema."""
     if not devices:
         raise TraceError("SOA check needs at least one device; an empty list checks nothing")
     names = [device.name for device in devices]
@@ -620,6 +625,18 @@ def terminal_stresses(
     for device in devices:
         for label, node_a, node_b in device.terminal_pairs():
             a, b = values[node_a], values[node_b]
+            if label == "bs":
+                v_bs = [body - source for body, source in zip(a, b)]
+                low = min(range(len(times)), key=v_bs.__getitem__)
+                high = max(range(len(times)), key=v_bs.__getitem__)
+                peak = max((low, high), key=lambda i: (abs(v_bs[i]), -i))
+                stresses.append(
+                    TerminalStress(
+                        device.name, label, abs(v_bs[peak]), times[peak],
+                        signed_extrema=((v_bs[low], times[low]), (v_bs[high], times[high])),
+                    )
+                )
+                continue
             index = max(range(len(times)), key=lambda i: abs(a[i] - b[i]))
             stresses.append(
                 TerminalStress(device.name, label, abs(a[index] - b[index]), times[index])
@@ -631,16 +648,15 @@ def soa_check(
     t: Sequence[float],
     traces: Mapping[str, Sequence[float]],
     devices: Sequence[Device],
-    limits: Mapping[str, Mapping[str, float]],
+    limits: Mapping[str, Mapping[str, float | tuple[float, float]]],
 ) -> list[SoaViolation]:
-    """Failures (empty list == pass) of every device terminal against its limit.
+    """Failures (empty list == pass) of every device terminal against its bounds.
 
-    ``limits[device][terminal]`` is the *only* source of a limit -- one per
-    device and terminal, in volts, compared on the peak absolute difference
-    (``<=`` passes). A missing entry is a :class:`MissingLimitError`, never a
-    default: the three differences of one device do not share a rating (a
-    ``g5v0d10v5`` FET is valid to 5.5 V on ``VGS`` / ``VGD`` and 11 V on
-    ``VDS``), so nothing is inferred from a device's name or its supply.
+    Supply ``limits[device][terminal]`` in volts. For ``gs``, ``gd`` and ``ds``
+    supply a positive ceiling on the peak magnitude. For ``bs`` supply an
+    inclusive signed ``(min_v, max_v)`` tuple for that device. Missing or
+    invalid bounds raise :class:`MissingLimitError`. Each terminal reports
+    at most one failure, using the lower bound if both bounds are crossed.
     """
     stresses = terminal_stresses(t, traces, devices)
     violations: list[SoaViolation] = []
@@ -653,7 +669,25 @@ def soa_check(
                 "and terminal (limits[device][terminal]) -- a device's supply rating is not "
                 "a terminal limit"
             ) from None
-        if (
+        v_peak, t_peak = stress.v_peak, stress.t_peak
+        if stress.signed_extrema is not None:
+            try:
+                if not isinstance(limit, tuple) or len(limit) != 2:
+                    raise TraceError("expected a signed (min_v, max_v) tuple")
+                lower = _real(limit[0], "min_v")
+                upper = _real(limit[1], "max_v")
+                if lower > upper:
+                    raise TraceError("min_v must be <= max_v")
+            except TraceError as exc:
+                raise MissingLimitError(f"{stress.device} bs: {exc}") from None
+            (v_min, t_min), (v_peak, t_peak) = stress.signed_extrema
+            if v_min < lower:
+                violations.append(
+                    SoaViolation(stress.device, stress.terminal, v_min, lower, t_min, below_limit=True)
+                )
+                continue
+            limit = upper
+        elif (
             isinstance(limit, bool)
             or not isinstance(limit, (int, float))
             or not math.isfinite(limit)
@@ -663,11 +697,9 @@ def soa_check(
                 f"{stress.device} {stress.terminal}: limit must be a finite positive number, "
                 f"got {limit!r}"
             )
-        if stress.v_peak > limit:
+        if v_peak > limit:
             violations.append(
-                SoaViolation(
-                    stress.device, stress.terminal, stress.v_peak, float(limit), stress.t_peak
-                )
+                SoaViolation(stress.device, stress.terminal, v_peak, float(limit), t_peak)
             )
     return violations
 

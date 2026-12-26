@@ -1,6 +1,7 @@
 # DR-0002: SOA.3 test condition during `VDDH` power-down
 
-- **Status**: proposed
+- **Status**: RATIFIED (the test condition only; SOA.3's ±0.20 V values
+  remain proposed)
 - **Date**: 2026-12-20
 - **Author**: Builder agent, issue #17
 - **Decides**: the test condition of row SOA.3 of
@@ -8,8 +9,9 @@
 
 ## Status notes
 
-This record opens `proposed` and does not make its own contents binding;
-"Review path" below says what does. It changes no bound and supersedes no row
+This record opened `proposed`. Its status takes effect only through the path
+in "Review path" below. It ratifies when SOA.3 is graded, not the row's
+bounds ([DR-0003](DR-0003-ratification-scope.md)). It changes no bound and supersedes no row
 of [DR-0001](DR-0001-target-spec.md): §3.4 lists SOA.3's bounds without a test
 window, and this record states one. Once ratified it is append-only: a later
 record supersedes a decision here, never an edit.

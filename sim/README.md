@@ -114,11 +114,10 @@ produce exactly that shape. Two checks are relations instead and live in
   below** the minimum operating `VDDH`. At or above it the block stays locked
   out at a legal supply, the cold-corner trap this block exists to avoid. The
   low line defaults to the lowest point of the harness's own supply grid.
-- `soa_check` -- every device's peak `|V_GS|`, `|V_GD|`, `|V_DS|` (and
-  `|V_BS|` when a body node is given) against a limit supplied **per device
-  and per terminal**. A missing limit is an error; nothing is inferred from a
-  device's name or from its supply rating, because one device's terminals do
-  not share a rating.
+- `soa_check` checks each device's peak `|V_GS|`, `|V_GD|` and `|V_DS|`
+  against separate magnitude limits. When given a body node, it checks both
+  signed `V_BS` extrema against the device's inclusive `(min_v, max_v)`
+  tuple. The caller supplies every terminal's limit for every device.
 
 No spec bound is built into the module. The limits the tests use are fixture
 values, and the block's own bounds are whatever `spec/target-spec.md` says
@@ -144,6 +143,7 @@ planted fault is rejected:
 | 1.2 V power-up glitch on a trace that settles low | `hold_low_check` (0.2 V bound) |
 | Shoot-through overlap of 0.3 nC | the 0.25 nC bound, through `report.evaluate_checks` |
 | Gate overshoot to `|V_GS|` = 5.7 V; a 10 V drain kick | `soa_check`, naming the device and terminal |
+| Forward body bias within the old magnitude limit | `soa_check`, using signed `V_BS` |
 | Output edge that never starts, or is cut off before 90 % | `timing` (`MissingCrossingError`) |
 | Ramp that never releases the output | `uvlo_thresholds` (`MissingCrossingError`) |
 | Non-finite sample, ragged traces, non-monotonic time | every extractor (`TraceError`) |

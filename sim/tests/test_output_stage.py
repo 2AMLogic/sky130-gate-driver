@@ -172,6 +172,7 @@ class DeviceTable(unittest.TestCase):
         found = {}
         for match in re.finditer(r"^X(\S+) (\S+) (\S+) (\S+) (\S+) sky130_fd_pr__(n|p)fet_g5v0d10v5\b", text, re.M):
             found[match.group(1).upper()] = tuple(node.upper() for node in match.group(2, 3, 4, 5))
+            self.assertEqual(match.group(5).upper(), "GND" if match.group(6) == "n" else "VDDH")
         return found
 
     def test_table_matches_the_committed_netlist(self):
@@ -214,6 +215,14 @@ class DeviceTable(unittest.TestCase):
         violations, off_rail = ost.soa_summary(t, traces, "output_stage_nc3", "xnc3")
         self.assertGreater(violations, 0)
         self.assertGreater(off_rail, 0)
+
+    def test_soasummary_detects_forward_body_bias_within_rail_margin(self):
+        t = [0.0, 1e-9, 2e-9]
+        traces = dict.fromkeys(ost.node_names("output_stage"), [0.0] * 3)
+        traces.update({"vddh": [5.0] * 3, GND: [0.0] * 3})
+        self.assertEqual(ost.soa_summary(t, traces, "output_stage", "xdrv"), (0, 0))
+        traces["xdrv.n1m"] = [0.0, -0.125, 0.0]
+        self.assertEqual(ost.soa_summary(t, traces, "output_stage", "xdrv"), (1, 0))
 
 
 class Export(unittest.TestCase):

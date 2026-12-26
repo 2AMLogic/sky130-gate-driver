@@ -27,10 +27,11 @@ snapshot of the tracker, not direction.
 
 Done and on `main`:
 
-- **Target spec, drafted and not ratified.** `spec/target-spec.md`, DR-0001 and
-  DR-0002 all carry `Status: proposed` ([`spec/README.md`](spec/README.md));
-  until a ratifying pull request merges, every row is a design target and no
-  number in it is a limit anyone may cite (#1, #17).
+- **Target spec, ratified in part (#25).** 19 rows of
+  `spec/target-spec.md` are ratified; DRV.2–DRV.5, TIM.1–TIM.4, DT.1, ST.1, UVL.2, UVL.7,
+  FS.2, SOA.3, SOA.4, LT.2, AREA.1 and AREA-EFF stay `proposed`
+  ([DR-0003](spec/decision-records/DR-0003-ratification-scope.md)). Only the
+  ratified rows are limits anyone may cite (#1, #17).
 - **Measurement harness and CI.** Hermetic extractors for timing, peak current,
   `R_ON`, UVLO thresholds, shoot-through charge and terminal SOA, with
   planted-fault negative controls, run on every pull request
@@ -117,17 +118,12 @@ the project will proceed to layout or tape-out is open (question 4).
   a batch-capable host, resolve any failed limit, then re-review.
 - **#3, #7, #8: sequencing.** #7 waits on #4 and #5; #8 waits on #7; #3 is the
   parent and closes with them.
-- **Ratification of spec rows and bounds.** Open the ratifying PR with
-  `Status: proposed`. Before requesting review, push `Status: RATIFIED` or
-  mark the individual rows for partial ratification. Obtain an EE review and
-  a market review on that commit from two distinct reviewers independent of
-  the PR and design authors. The operator then ratifies that commit. Merge it
-  once `2am/ratification` passes.
-  A later push requires fresh reviews and operator ratification on the new
-  head ([`CLAUDE.md`](CLAUDE.md),
-  [DR-0002](spec/decision-records/DR-0002-soa3-power-down.md)). Spec §7 lists
-  seven open items for those reviews, including the `VDDL` upper bound, the
-  raised drive currents and eight provisional bounds.
+- **The 18 `proposed` rows: evidence.** Each has a settling event in
+  [DR-0003](spec/decision-records/DR-0003-ratification-scope.md) D1. A later
+  ratifying pull request takes the same path: push the status change before
+  requesting review, obtain the EE and market reviews, then the operator's
+  ratification and `2am/ratification` on that head
+  ([`CLAUDE.md`](CLAUDE.md)).
 - **A separately bounded power-down condition: evidence.** It stays open until
   device evidence and system evidence exist that this repository does not have
   (DR-0002 D4). Until then SOA.3's bounds hold over the whole fall.
@@ -145,8 +141,9 @@ the project will proceed to layout or tape-out is open (question 4).
 
 ## Open direction questions
 
-1. Which pull request or issue carries the ratification of DR-0001 and DR-0002? Issue #1 is closed with the spec still `Status: proposed`, and no open issue tracks the EE review, the market review or the operator's ratification.
-2. Must the spec be ratified before #7 and #8 record full-grid evidence against it, or may that evidence be recorded against proposed rows and re-graded after ratification?
+1. Answered: #25 carried the partial ratification of the spec, DR-0001 and
+   DR-0002 ([DR-0003](spec/decision-records/DR-0003-ratification-scope.md)).
+2. May #7 and #8 record full-grid evidence against the rows still `proposed` and re-grade it after they are ratified?
 3. The `keep-soa1` selection on #15 and the `grade-power-down` selection on #17 were auto-selected and are each marked "not an operator ruling". Does the operator confirm both, and is resolving the HH SOA.1 miss a design task that needs its own issue or part of #7?
 4. Is layout (DRC and LVS through `klt`, LT.1, LT.2, AREA.1) the committed stage after #8, and is a tape-out intended for this block? The README ladder names `silicon` but nothing in the repository commits to it.
 5. The README says "Design stage: spec" and "Nothing is designed yet" while `main` carries an output-stage schematic with recorded benches. Does the stage token advance only when the integrated driver of #7 is recorded, or should the prose be updated now?
