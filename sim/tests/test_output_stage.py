@@ -731,6 +731,8 @@ class GridP45(unittest.TestCase):
             (unit_dir / "traces").mkdir()
             (unit_dir / "traces" / "0.dat").write_text("trace\n")
             (unit_dir / "stdout.bin").write_bytes(f"* {deck['id']}\n".encode())
+            (unit_dir / "unit.json").write_text(json.dumps(
+                {"output_sha256": {"traces/0.dat": hashlib.sha256(b"trace\n").hexdigest()}}))
             status = "error" if deck["id"] in failing else "pass"
             units.append({
                 "id": deck["id"], "status": status, "duration_s": 1.5,
@@ -775,9 +777,11 @@ class GridP45(unittest.TestCase):
                     unit["deck_sha256"] = "0" * 64
             (run / "report.json").write_text(json.dumps(report))
             shutil.rmtree(run / "out" / "fs_27c_5.00v")  # a unit the fleet never returned
+            # a trace that is not the file the worker hashed
+            (run / "out" / "sf_27c_5.00v" / "traces" / "0.dat").write_text("another trace\n")
             measured = {**passing, "t_pd_mismatch_s": 6e-9}
             code, errors, records = self.collect(slug, root, measured)
-            self.assertEqual(code, 1)  # three points did not complete: an error record, exit 1
+            self.assertEqual(code, 1)  # four points did not complete: an error record, exit 1
             self.assertEqual(len(records), 1)
             text = records[0].read_text()
             head, rest = text.split("## Points\n", 1)
@@ -794,25 +798,29 @@ class GridP45(unittest.TestCase):
             self.assertIn(f"Library sha256**: {hashlib.sha256(b'library bytes').hexdigest()}", head)
             self.assertIn("**DUT sha256**: " + hashlib.sha256(ost.read_dut()[0]).hexdigest(), head)
             self.assertIn("- ngspice: ngspice-47 (batch worker)", tail)
-            self.assertEqual(points.count(" ok: "), 42)
+            self.assertEqual(points.count(" ok: "), 41)
             self.assertIn("- `tt_27c_5.00v` ok: t_pd_s=1e-08 t_pd_lh_s=9e-09", points)
+            digest = hashlib.sha256(b"trace\n").hexdigest()
+            self.assertIn(f" [trace sha256 {digest}]", points)
             self.assertIn("t_pd_mismatch_s=6e-09", points)
             for unit_id, why in (
                 ("ff_27c_5.00v", "klt sim unit status error"),
                 ("ss_27c_5.00v", "deck SHA-256 does not match the klt sim report"),
                 ("fs_27c_5.00v", "trace export missing"),
+                ("sf_27c_5.00v", "trace is not the file the worker hashed"),
             ):
                 self.assertIn(f"- `{unit_id}` failed: {why}", head)  # the ERROR section
                 self.assertIn(f"- `{unit_id}` failed — {why}", points)
-            # N0's 6 ns misses the 5 ns N0 bound; the other 41 measured points pass against 10 ns
+            # N0's 6 ns misses the 5 ns N0 bound; the other 40 measured points pass against 10 ns
             miss = "t_pd_mismatch_s max=5.000000e-09 (got 6.000000e-09)"
             self.assertEqual(head.count(miss), 1)
             self.assertNotIn("t_dt_min_s", head)
             self.assertIn("### Misses by point\n\n- `tt_27c_5.00v`: " + miss + "\n", points)
             informational = points.split("### N0 column away from N0 (informational, not a spec miss)", 1)[1]
-            self.assertIn("- " + miss + " at 41 point(s): tt_-40c_4.50v, ", informational)
+            self.assertIn("- " + miss + " at 40 point(s): tt_-40c_4.50v, ", informational)
             self.assertNotIn("tt_27c_5.00v", informational.split("\n", 3)[3])
             self.assertNotIn("grid P45 and mismatch Monte Carlo evidence is downstream", head)
+            self.assertIn("each point names the SHA-256 the worker recorded for its trace", head)
             bundle = root / slug / "corners" / records[0].stem
             self.assertFalse((bundle / "INCOMPLETE").exists())
             self.assertTrue((bundle / "frozen" / "tb.json").is_file())
@@ -890,6 +898,181 @@ class GridP45(unittest.TestCase):
             self.assertIn("at 44 of 45 measured points. Points where it does not: sf_125c_5.50v.", rest)
             self.assertIn("Known-bad control over grid P45", head)
             self.assertNotIn("N0 column away from N0", rest)
+
+
+#: The single-point records of the committed netlist that the grid must read as.
+SINGLE = {
+    ("output_stage", "tt_27c_5.00v"): "20261226-071909-37886bd",
+    ("output_stage", "tt_27c_5.50v"): "20261226-071910-37886bd",
+    ("output_stage", "ff_-40c_5.50v"): "20261226-074108-56ba64a",
+    ("output_stage_forced", "tt_27c_5.00v"): "20261226-071909-37886bd",
+    ("output_stage_nc3", "tt_27c_5.00v"): "20261226-071909-37886bd",
+}
+#: Grid values that are numerical floor rather than signal: compared with an
+#: absolute tolerance scaled to the row's bound, not relatively.
+FLOOR = {"q_st_lh_c": 1e-13, "q_st_hl_c": 1e-13, "out_peak_en0_v": 1e-4, "out_low_v": 1e-3, "en_out_low_v": 1e-3}
+COUNTS = ("soa_violations", "soa_rail_violations", "gate_overlap_count", "hold_low_violations")
+
+
+def single_path(slug: str, corner: str) -> Path:
+    """The single-point record of ``slug`` at ``corner`` named by :data:`SINGLE`."""
+    return SIM_DIR / slug / "records" / f"{SINGLE[(slug, corner)]}.md"
+
+
+def grid_record(slug: str) -> Path:
+    """The one committed 45-point record of ``slug``."""
+    found = [path for path in sorted((SIM_DIR / slug / "records").glob("*.md")) if "## Points\n" in path.read_text()]
+    if len(found) != 1:
+        raise AssertionError(f"{slug}: expected one 45-point record, found {[p.stem for p in found]}")
+    return found[0]
+
+
+def point_values(text: str) -> dict[str, dict[str, float]]:
+    """``corner id -> {measure: value}`` from a grid record's Points section."""
+    section = text.split("## Points\n", 1)[1].split("\n### ", 1)[0]
+    out = {}
+    for line in section.splitlines():
+        found = re.match(r"^- `([\w.-]+)` ok: (.*?)(?: \[trace sha256 \w+\])?$", line)
+        if found:
+            out[found.group(1)] = {k: float(v) for k, v in (item.split("=") for item in found.group(2).split())}
+    return out
+
+
+def pretty(corner: str) -> str:
+    """A corner id the way the design note spells it: ``ss_125c_4.50v`` ->
+    `` `ss`, 125 C, 4.50 V``."""
+    process, temp, supply = corner.split("_")
+    return f"`{process}`, {int(temp.rstrip('c')):g} C, {float(supply.rstrip('v')):.2f} V"
+
+
+def summary_values(text: str) -> dict[str, tuple[float, str, float, str]]:
+    """``measure -> (min, min at, max, max at)`` from a record's Summary."""
+    out = {}
+    for line in text.splitlines():
+        found = re.match(r"^- `(\w+)`: min (-?[\d.e+-]+) \(@([\w.-]+)\), max (-?[\d.e+-]+) \(@([\w.-]+)\)", line)
+        if found:
+            out[found.group(1)] = (float(found.group(2)), found.group(3), float(found.group(4)), found.group(5))
+    return out
+
+
+class CommittedGridRecords(unittest.TestCase):
+    """The three committed 45-point records, on which the design note's grid
+    table rests."""
+
+    def test_each_bench_has_one_full_grid_record_of_the_committed_netlist(self):
+        grid = [point.corner_id for point in gd.p45_grid()]
+        single_library = re.search(r"\*\*Library sha256\*\*: (\w+)", single_path("output_stage", "tt_27c_5.00v").read_text()).group(1)
+        pins = json.loads((SIM_DIR / "toolchain.json").read_text())
+        for slug in ost.INSTANCES:
+            with self.subTest(slug=slug):
+                path = grid_record(slug)
+                text = path.read_text()
+                self.assertIn("**Experiment**: " + slug, text)
+                self.assertIn("Full PVT matrix.", text)
+                self.assertIn("Requested matrix coverage: 45 points requested", text)
+                self.assertIn(ost.GRID_CLAIM[slug][:60], text)
+                self.assertIn("**DUT sha256**: " + hashlib.sha256(ost.read_dut()[0]).hexdigest(), text)
+                self.assertIn(f"**Library sha256**: {single_library}", text)
+                self.assertIn(f"**SOURCES line**: {pins['pdk_version']}", text)
+                self.assertIn("(batch worker)", text)
+                self.assertIn("Fleet job**: klt-sim-", text)
+                if slug == "output_stage":
+                    # the first shard ran in an earlier job; the record says so
+                    self.assertIn("Resumed units**: klt sim --resume reused 23 finished units", text)
+                points = point_values(text)
+                self.assertEqual(sorted(points), sorted(grid))  # no point missing
+                self.assertEqual(sorted(points[grid[0]]), sorted(tb_mod.load(SIM_DIR / slug).measure))
+                # every point's deck and log are retained beside the record
+                bundle = SIM_DIR / slug / "corners" / path.stem
+                self.assertFalse((bundle / "INCOMPLETE").exists())
+                for corner in grid:
+                    self.assertTrue((bundle / f"{corner}.spice").is_file(), corner)
+                    self.assertTrue((bundle / f"{corner}.log").is_file(), corner)
+                for corner in (grid[0], grid[-1]):
+                    deck = (bundle / f"{corner}.spice").read_text()
+                    self.assertIn(".subckt output_stage", deck)
+                    self.assertIn('wrdata traces/0.dat', deck)
+                    self.assertIn(".lib \"$PDK_ROOT/sky130A/libs.tech/combined/sky130.lib.spice\"", deck)
+                snapshot = (SIM_DIR / slug / "netlist-snapshots" / f"{path.stem}.spice").read_text()
+                self.assertIn(hashlib.sha256(tb_mod.load(SIM_DIR / slug).captured_netlist()).hexdigest(), snapshot)
+
+    def test_grid_points_read_as_the_single_point_records(self):
+        for (slug, corner), record_id in SINGLE.items():
+            single = summary_values(single_path(slug, corner).read_text())
+            point = point_values(grid_record(slug).read_text())[corner]
+            with self.subTest(slug=slug, corner=corner):
+                self.assertEqual(set(point), set(single))
+                for name, (lo, lo_at, hi, hi_at) in single.items():
+                    was = lo if lo_at == corner else hi
+                    self.assertIn(corner, (lo_at, hi_at))
+                    now = point[name]
+                    if name in COUNTS:
+                        self.assertEqual(now, was, name)
+                    elif name in FLOOR:
+                        self.assertLessEqual(abs(now - was), FLOOR[name], name)
+                    else:
+                        self.assertAlmostEqual(now, was, delta=2e-3 * abs(was), msg=name)
+
+    def test_nc3_fails_the_control_at_every_point(self):
+        text = grid_record("output_stage_nc3").read_text()
+        self.assertIn("**Status**: fail", text)
+        self.assertIn("It fails at every point.", text)
+        self.assertEqual(len(point_values(text)), 45)
+
+    def test_soa1_misses_at_hh_and_nowhere_else(self):
+        text = grid_record("output_stage").read_text()
+        misses = text.split("### Misses by point\n", 1)[1].split("\n### ", 1)[0]
+        self.assertEqual(len(misses.strip().splitlines()), 15)
+        hh = sorted(re.findall(r"^- `([\w.-]+)`: soa_violations max=0 \(got 111\)$", misses, re.M))
+        self.assertEqual(len(hh), 15)
+        self.assertEqual(hh, sorted(p.corner_id for p in gd.p45_grid() if p.vdd == 5.5))
+        forced = grid_record("output_stage_forced").read_text().split("### Misses by point\n", 1)[1]
+        self.assertEqual(len(re.findall(r"^- `[\w.-]+`: soa_violations max=0 \(got 119\)$", forced, re.M)), 15)
+        # Every other row passes at every point: the only N0-column reading
+        # away from N0 is TIM.4 at 125 C, recorded as information.
+        informational = text.split("### N0 column away from N0", 1)[1].split("\n### ", 1)[0]
+        self.assertEqual(len(re.findall(r"^- t_pd_mismatch_s max=5\.000000e-09", informational, re.M)), 12)
+        self.assertEqual(len(re.findall(r"^- t_", informational, re.M)), 12)
+
+    NOTE_ROWS = (
+        ("TIM.1 `t_pd`, worst data edge", "output_stage", "t_pd_s", "max", lambda v: f"{v * 1e9:.3f} ns"),
+        ("TIM.2 `t_r` into 1.0 nF", "output_stage", "t_r_s", "max", lambda v: f"{v * 1e9:.3f} ns"),
+        ("TIM.3 `t_f` into 1.0 nF", "output_stage", "t_f_s", "max", lambda v: f"{v * 1e9:.3f} ns"),
+        ("TIM.4 data delay mismatch", "output_stage", "t_pd_mismatch_s", "max", lambda v: f"{v * 1e9:.3f} ns"),
+        ("DT.1 minimum dead time", "output_stage", "t_dt_min_s", "min", lambda v: f"{v * 1e9:.3f} ns"),
+        ("ST.1 `Q_ST`, larger direction", "output_stage", "q_st_hl_c", "max", lambda v: f"{v * 1e12:.5f} pC"),
+        ("Hold-low, `OUT` peak with `EN` at 0 V", "output_stage", "out_peak_en0_v", "max", lambda v: f"{v:.2e} V"),
+        ("SOA.1 readings above the limits", "output_stage", "soa_violations", "max", lambda v: f"{v:g}"),
+        ("SOA.3 readings outside the rails", "output_stage", "soa_rail_violations", "max", lambda v: f"{v:g}"),
+        ("DRV.2 `I_PK,SRC`", "output_stage_forced", "i_peak_source_a", "min", lambda v: f"{v:.6f} A"),
+        ("DRV.3 `I_PK,SNK`", "output_stage_forced", "i_peak_sink_a", "min", lambda v: f"{v:.6f} A"),
+        ("DRV.4 `R_ON,P`", "output_stage_forced", "r_on_pullup_ohm", "max", lambda v: f"{v:.2f} ohm"),
+        ("DRV.5 `R_ON,N`", "output_stage_forced", "r_on_pulldown_ohm", "max", lambda v: f"{v:.2f} ohm"),
+    )
+
+    def test_design_note_grid_tables_read_as_the_records(self):
+        note = (REPO_ROOT / "design" / "output_stage.md").read_text()
+        table = note.split("| Row | Bound, every point | N0 | Worst over P45 | At |", 1)[1].split("\n\n", 1)[0]
+        rows = {cells[0]: cells for cells in (
+            [c.strip() for c in line.strip("|").split("|")] for line in table.splitlines() if line.startswith("| ")
+        )}
+        self.assertEqual(list(rows), [label for label, *_ in self.NOTE_ROWS])
+        for label, slug, name, kind, fmt in self.NOTE_ROWS:
+            lo, lo_at, hi, hi_at = summary_values(grid_record(slug).read_text())[name]
+            worst, at = (hi, hi_at) if kind == "max" else (lo, lo_at)
+            with self.subTest(row=label):
+                self.assertEqual(rows[label][3], fmt(worst))
+                self.assertTrue(rows[label][4].startswith("every") or rows[label][4] == pretty(at), rows[label][4])
+        ratios = note.split("| Timing row | N0 | Worst over P45 | Worst / N0 |", 1)[1].split("\n\n", 1)[0]
+        lines = [line for line in ratios.splitlines() if line.startswith("| TIM")]
+        for (label, slug, name, _, _), line in zip(self.NOTE_ROWS[:4], lines):
+            cells = [c.strip() for c in line.strip("|").split("|")]
+            lo, lo_at, hi, hi_at = summary_values(grid_record(slug).read_text())[name]
+            n0 = point_values(grid_record(slug).read_text())["tt_27c_5.00v"][name]
+            with self.subTest(row=label):
+                self.assertEqual(cells[1], f"{n0 * 1e9:.3f} ns")
+                self.assertEqual(cells[2], f"{hi * 1e9:.3f} ns ({pretty(hi_at)})")
+                self.assertEqual(cells[3], f"{hi / n0:.2f}")
 
 
 if __name__ == "__main__":

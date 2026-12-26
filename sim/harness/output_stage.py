@@ -799,6 +799,19 @@ def fleet_lines(report: dict) -> dict[str, str]:
     }
 
 
+def resume_line(report: dict) -> dict[str, str]:
+    """What ``klt sim --resume`` reused: those units ran in an earlier job
+    whose report is not this one, so the worker PDK stamp above is the job
+    that ran the others."""
+    resume = (report.get("environment") or {}).get("resume") or {}
+    reused = resume.get("resumed_ids") or []
+    if not reused:
+        return {}
+    return {"Resumed units": f"klt sim --resume reused {len(reused)} finished units from an earlier job "
+            f"whose report is not this one: {', '.join(reused)}. The worker PDK line describes the job "
+            f"that ran the other units only; each reused unit's deck and trace digests were verified."}
+
+
 def render_grid_record(record: dict) -> str:
     """The core's record with the grid's own sections, ahead of its raw
     evidence: every point's derived values, the misses by point, the N0
@@ -931,6 +944,7 @@ def collect_grid(slug: str, run_dir: Path) -> int:
             "harness.output_stage.evaluate when the record was written, and each point names the "
             "SHA-256 the worker recorded for its trace",
             **fleet_lines(report),
+            **resume_line(report),
         }
         record = report_mod.build_record(
             replace(tb, checks=every_point_checks(tb)), pdk, points, results,

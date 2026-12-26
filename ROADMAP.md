@@ -16,7 +16,7 @@ general terms. Report other tooling problems to the owner of the affected
 tool or service, as with the fleet batch-capacity issue below
 ([`CLAUDE.md`](CLAUDE.md)).
 
-Status as of 2026-12-21, `main` @ `6bab019`. This file orders the work; it is
+Status as of 2026-12-26, `main` @ `1d35c77`. This file orders the work; it is
 not evidence and sets no limit. The evidence of record is the append-only
 records under [`sim/`](sim/README.md), the limits are the rows of
 [`spec/target-spec.md`](spec/target-spec.md) and the decisions are in
@@ -35,18 +35,23 @@ Done and on `main`:
   `R_ON`, UVLO thresholds, shoot-through charge and terminal SOA, with
   planted-fault negative controls, run on every pull request
   ([`sim/README.md`](sim/README.md), #2).
-- **Output stage, at two points only.** The break-before-make pre-driver and
-  push-pull output stage is drawn, netlisted and recorded at N0 (`tt`, 27 °C,
-  5.00 V), where it meets every target and N0 stretch value it was measured
-  against, and the NC-3 known-bad variant fails as it must
-  ([`design/output_stage.md`](design/output_stage.md), #6).
+- **Output stage, recorded over grid P45.** The break-before-make pre-driver
+  and push-pull output stage is drawn, netlisted and recorded at N0 (`tt`,
+  27 °C, 5.00 V), where it meets every target and N0 stretch value it was
+  measured against, and the NC-3 known-bad variant fails as it must
+  ([`design/output_stage.md`](design/output_stage.md), #6). Its three
+  component benches are recorded at all 45 points as component evidence
+  against the proposed limits, every point against the every-point column and
+  N0 against the N0 column (#27); the N0-to-worst ratios of the timing rows
+  are input to spec §7 item 3.
 - **A recorded miss.** At the HH supply point (`tt`, 27 °C, 5.50 V) SOA.1 fails
   with 111 device-terminal readings above 5.5 V, worst 5.651 V; SOA.3 passes.
   It is recorded as a miss, not redefined
   ([`design/output_stage.md`](design/output_stage.md) §The HH point, #15).
+  Over the grid it fails at every 5.50 V point (#27).
 
 Not on `main`: the level shifter, the UVLO supervisor, the integrated driver,
-any 45-point grid record, any mismatch Monte Carlo record, any layout. The
+its 45-point grid record, any mismatch Monte Carlo record, any layout. The
 README's `Design stage` field reads `spec` and its area field `not yet
 measured`.
 
@@ -89,7 +94,9 @@ Both are held on the same thing; see Blocked and waiting.
   lockouts and zero 5 V SOA violations, and retain failed seeds.
 - **Replace the any-corner timing estimate.** The 2× step from N0 to any-point
   timing bounds is an estimate that the first full-grid run replaces through a
-  decision record (spec §7 item 3).
+  decision record (spec §7 item 3). The output stage's component grid (#27)
+  measures the N0-to-worst ratio of each timing row as input to that record;
+  the integrated driver's grid (#7) decides it.
 
 ## Later
 

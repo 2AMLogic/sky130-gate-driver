@@ -154,8 +154,9 @@ pass. At N0 the resize costs 0.65 ns of minimum dead time (3.370 to
 At ff, -40 C, 5.50 V the full-duration bench measured 2.233 ns across the
 data and enable edges with zero overlaps. That leaves 0.233 ns above the
 proposed 2 ns DT.1 floor at this point. The same run recorded 111 SOA.1
-violations and zero SOA.3 violations. The minimum DT.1 margin over the
-full grid (#27) and under mismatch (#8) remains open.
+violations and zero SOA.3 violations. Over the full grid (#27) the minimum
+is 2.151 ns at `ss`, -40 C, 5.50 V; the margin under mismatch (#8) remains
+open.
 [Cold-corner record](../sim/output_stage/records/20261226-074108-56ba64a.md)
 
 - On an `IN` fall `GP` rises at 0.84 V/ns through `MPP1` in the original
@@ -186,6 +187,85 @@ transitions. Falling-edge `Q_ST` reaches 0.683 nC against the 0.25 nC limit.
 The pull-down conducts up to 1.13957 times `C_LOAD × VDDH`, exceeding the
 1.02 upper bound.
 
+## Over grid P45 (issue #27)
+
+The three benches are recorded at every point of grid P45 (process {`tt`,
+`ff`, `ss`, `fs`, `sf`} x {-40, 27, 125} C x `VDDH` {4.50, 5.00, 5.50} V)
+on the netlist above (DUT SHA-256 `eef4d995…`), through the batch fleet with
+the full-duration benches unchanged: the [timing record](../sim/output_stage/records/20261226-091420-5c72c9b.md)
+(`output_stage`), the [forced-output record](../sim/output_stage_forced/records/20261226-095524-b3d754a.md)
+and the [NC-3 record](../sim/output_stage_nc3/records/20261226-095524-b3d754a.md).
+Each names the library file and its SHA-256, the `SOURCES` line, the fleet
+job and the worker's PDK stamp, and every point's deck, log and trace digest.
+They are component evidence against the proposed limits, graded every point
+against the every-point column of spec section 4 and N0 against the N0
+column; they do not grade the integrated driver (#7). `harness.output_stage
+render` and `collect` are the path ([`sim/README.md`](../sim/README.md)).
+
+**Worst value and its corner.** Each row is the worst of the 45 points in
+the direction of its bound; the N0 column is the same point as the table above.
+
+| Row | Bound, every point | N0 | Worst over P45 | At |
+|---|---|---|---|---|
+| TIM.1 `t_pd`, worst data edge | <= 50 ns | 11.838 ns | 15.314 ns | `ss`, 125 C, 4.50 V |
+| TIM.2 `t_r` into 1.0 nF | <= 40 ns | 9.020 ns | 11.929 ns | `ss`, 125 C, 4.50 V |
+| TIM.3 `t_f` into 1.0 nF | <= 40 ns | 8.026 ns | 10.687 ns | `fs`, 125 C, 4.50 V |
+| TIM.4 data delay mismatch | <= 10 ns | 4.075 ns | 5.562 ns | `fs`, 125 C, 4.50 V |
+| DT.1 minimum dead time | >= 2 ns | 2.719 ns | 2.151 ns | `ss`, -40 C, 5.50 V |
+| ST.1 `Q_ST`, larger direction | <= 0.25 nC | 0.00356 pC | 0.05312 pC | `ff`, 125 C, 5.50 V |
+| Hold-low, `OUT` peak with `EN` at 0 V | < 0.2 V | 9.23e-09 V | 1.49e-07 V | `fs`, 125 C, 5.50 V |
+| SOA.1 readings above the limits | 0 | 0 | 111 | every 5.50 V point |
+| SOA.3 readings outside the rails | 0 | 0 | 0 | every point |
+| DRV.2 `I_PK,SRC` | >= 0.15 A | 0.658045 A | 0.465339 A | `ss`, 125 C, 4.50 V |
+| DRV.3 `I_PK,SNK` | >= 0.12 A | 0.599381 A | 0.420168 A | `fs`, 125 C, 4.50 V |
+| DRV.4 `R_ON,P` | <= 20 ohm | 4.50 ohm | 5.86 ohm | `ss`, 125 C, 4.50 V |
+| DRV.5 `R_ON,N` | <= 20 ohm | 4.40 ohm | 5.75 ohm | `fs`, 125 C, 4.50 V |
+
+Every timing, dead-time, charge, hold-low and drive row passes at every
+point. **SOA.1 misses at every 5.50 V point**, 15 of 45, with 111 readings
+each in the timing bench and 119 in the forced bench; the 4.50 V and 5.00 V
+points have none. That is the HH miss of the previous section at every
+corner, so it persists across the grid (#15); SOA.3 passes everywhere. The
+miss is carried as #34.
+
+Read against the N0 bounds, TIM.4 would also miss away from N0: at 125 C the
+data delay mismatch is 5.17 to 5.56 ns at the `tt`, `ff`, `ss` and `fs`
+corners, all three supplies. The every-point bound is 10 ns, so those are not
+spec misses; they are recorded as information in the timing record.
+
+**The N0-to-worst ratio against the 2x estimate (spec section 7, item 3).**
+The spec's 2x is the step between the N0 bound and the every-point bound.
+The measured step from N0 to the worst point is smaller for every timing
+row, so the every-point bound keeps at least 44 % of its value in hand at
+the worst corner.
+
+| Timing row | N0 | Worst over P45 | Worst / N0 | Bound at N0 | Bound every point | Margin at the worst point |
+|---|---|---|---|---|---|---|
+| TIM.1 `t_pd` | 11.838 ns | 15.314 ns (`ss`, 125 C, 4.50 V) | 1.29 | 25 ns | 50 ns | 69 % |
+| TIM.2 `t_r` | 9.020 ns | 11.929 ns (`ss`, 125 C, 4.50 V) | 1.32 | 20 ns | 40 ns | 70 % |
+| TIM.3 `t_f` | 8.026 ns | 10.687 ns (`fs`, 125 C, 4.50 V) | 1.33 | 20 ns | 40 ns | 73 % |
+| TIM.4 mismatch | 4.075 ns | 5.562 ns (`fs`, 125 C, 4.50 V) | 1.37 | 5 ns | 10 ns | 44 % |
+
+DT.1 moves the other way: the minimum is 0.79 of N0, 2.151 ns at `ss`, -40 C,
+5.50 V, with 0.151 ns above the 2 ns floor. The full-duration bench puts the
+worst dead time at the slow corner, not at `ff` as the compressed-stimulus
+probe did. Under mismatch that margin is #8's to measure.
+
+**NC-3 over the grid.** The known-bad variant fails DT.1, the overlap check
+or ST.1 at all 45 points: dead time is -4.48 ns (`ss`, 125 C, 4.50 V) to
+-2.93 ns (`ff`, -40 C, 5.50 V), the gate drives overlap twice at every
+point, and `Q_ST` on the falling edge reaches 0.828 nC against 0.25 nC.
+
+**Agreement with the single-point records.** The grid's N0, HH (`tt`, 27 C,
+5.50 V) and cold (`ff`, -40 C, 5.50 V) points read as the earlier records of
+this netlist, `20261226-071909-37886bd`, `20261226-071910-37886bd` and
+`20261226-074108-56ba64a`, to within 0.2 % on every row and exactly on every
+count; `sim/tests/test_output_stage.py` holds the records to it.
+
+The timing record's first 23 units ran in an earlier fleet job than the
+other 22: the first submission was refused fleet capacity for its second
+shard, and `klt sim --resume` reused the finished units. The record says so.
+
 ## Simulation notes
 
 - The decks use `.options method=gear`. With ngspice's default trapezoidal
@@ -204,6 +284,6 @@ The pull-down conducts up to 1.13957 times `C_LOAD × VDDH`, exceeding the
 
 ## Not done here
 
-Grid P45 and mismatch Monte Carlo evidence, the integrated driver, layout,
-DRC, LVS, and the electromigration and latch-up rows belong to #7, #8 and
-later issues.
+Mismatch Monte Carlo evidence, the integrated driver and its own grid,
+layout, DRC, LVS, and the electromigration and latch-up rows belong to #7, #8
+and later issues.
