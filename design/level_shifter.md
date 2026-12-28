@@ -1,46 +1,50 @@
 # Supply-qualified level shifter
 
-Instantiate `Xls IN VDDH VDDL GND OUT OUTB level_shifter`. The substrate and all returns share GND. VDDL is both the 1.62–1.98 V logic-domain supply and the enable input. At VDDH of 4.50–5.50 V, a high IN requests high OUT and low OUTB. A low or open IN requests low OUT and high OUTB. With VDDL at zero, the circuit disables the pull-down on OUTB even if IN is driven high. OUT is the active-high control for stage #6. OUTB is a resistor-loaded complement. Both pins are characterized with 100 fF to GND per pin.
+Instantiate `Xls IN VDDH VDDL GND OUT OUTB level_shifter`. The substrate and all returns share GND. VDDL is both the 1.62–1.98 V logic-domain supply and the enable input. At VDDH of 4.50–5.50 V, a high IN requests high OUT and low OUTB. A low or open IN requests low OUT and high OUTB. With VDDL at zero, the circuit disables the pull-down on OUTB even if IN is driven high. OUT is the active-high control for stage #6. OUTB is its complement. Both pins are characterized with 100 fF to GND per pin.
 
 | Instance | SKY130 primitive | W / L (µm) | Function |
 |---|---|---:|---|
-| Nen | nfet_g5v0d10v5 | 18 / 0.5 | Upper series switch. Its gate is wired to VDDL and its drain can see VDDH. |
-| Nin | nfet_g5v0d10v5 | 18 / 0.5 | Lower series switch controlled by IN. With both switches on the stack discharges OUTB against Rup. Thick oxide accepts the independent 1.98 V input when VDDL is absent. |
-| Po | pfet_g5v0d10v5 | 2 / 0.5 | Charges OUT from VDDH when OUTB is low. The small drain limits capacitive feedthrough on startup. |
-| No | nfet_g5v0d10v5 | 3 / 0.5 | Discharges OUT when OUTB rises. |
-| Rup / Rdiv | res_xhigh_po | 0.35 / 13 and 0.35 / 450 | Set the default high on OUTB and leave headroom below VDDH. Rup sources static current when the stack is on and sets the slower recovery edge. |
-| Rin / Rout | res_xhigh_po | 0.35 / 147 each | Provide DC returns for an open IN and for OUT before No conducts. |
-| Rmid | res_xhigh_po | 0.35 / 300 | Discharges MID between the two series switches when both are off. |
-| Cstart | cap_mim_m3_1 | 12 / 12 | Couples a fast rising VDDH onto OUTB to keep Po off and turn No on during power-up. |
-| Cmid | cap_mim_m3_1 | 8 / 8 | Shunts gate feedthrough at MID during input transitions with VDDL absent. |
+| Pin, Pinb | pfet_g5v0d10v5 | 1 / 2 each | Cross-coupled latch on OUTB and LATB, supplied from VHI. |
+| Nen | nfet_g5v0d10v5 | 12 / 0.5 | Upper series switch. Its gate is wired to VDDL, so it disables the OUTB pull-down when VDDL is absent. |
+| Nin | nfet_g5v0d10v5 | 12 / 0.5 | Lower series switch controlled by IN. |
+| Ninb | nfet_g5v0d10v5 | 8 / 0.5 | Pulls down LATB when IN is low. |
+| Pinv / Ninv | pfet / nfet_g5v0d10v5 | 4 / 0.5 and 2 / 0.5 | VDDL-domain inverter producing INB. Thick oxide accepts an IN of 1.98 V with VDDL absent. |
+| Po / No | pfet / nfet_g5v0d10v5 | 2 / 0.5 and 3 / 0.5 | Output inverter driven by OUTB. Po is supplied from VHI. |
+| Rsup / Rbl | res_xhigh_po | 0.35 / 4 and 0.35 / 450 | Rsup isolates VHI from VDDH. Rbl draws a bleed current through it, holding VHI slightly below VDDH so that gate feedthrough on rail-to-rail edges stays inside SOA.1. |
+| Rup | res_xhigh_po | 0.35 / 450 | Weak pull-up that sets the latch state (OUTB high) when neither side is driven. |
+| Rlat | res_xhigh_po | 0.35 / 450 | Matching weak pull-down on LATB. |
+| Rin / Rinb / Rout | res_xhigh_po | 0.35 / 147, 450, 147 | DC returns for an open IN, for INB with VDDL absent, and for OUT. |
+| Rmid | res_xhigh_po | 0.35 / 300 | Discharges MID between the two series switches. |
+| Cstart | cap_mim_m3_1 | 12 / 12 | Couples a fast rising VDDH onto OUTB to keep Po off during power-up. |
+| Cmid / Clat | cap_mim_m3_1 | 8 / 8 and 18 / 18 | Shunt gate feedthrough at MID and LATB. |
 
-The four MOSFETs have substrate or well contacts tied to their respective source rails, except Nen, whose body is grounded and source is MID. All use the 5 V device family. Every signal node has a DC path. The design trades static current in Rup for a deterministic disabled state. Integration still requires the separate VDDH UVLO and output-stage clamp.
+All MOSFETs use the 5 V device family. The latch has no static path through its pull-down stacks; the remaining VDDH current is the bleed and the two weak latch resistors. Every signal node has a DC path. Integration still requires the separate VDDH UVLO and output-stage clamp.
 
 The [component guide](../sim/level_shifter/README.md) documents the load, waveforms, extraction and evidence layout. To reproduce the SPICE view, netlist the schematic with the sky130A xschemrc, SPICE output and `top_is_subckt=1`. The committed netlist omits the machine-specific first `sch_path` comment.
 
 ## Interface measurements
 
-At tt, 27 °C, VDDL = 1.80 V and VDDH = 5.00 V, the IN-to-OUT 50% delay measured **2.26 ns rising and 22.61 ns falling** into 100 fF per output. Across the settled windows, OUT reached at least 99.73% of VDDH high and OUTB reached 96.34%. OUTB stayed below 23.3 mV low. The maximum static current drawn from VDDH across the two states was 57.0 µA. The slower falling edge includes the time Rup takes to recharge OUTB. [Powered N0 record](../sim/level_shifter/records/20261220-034942-3616bec.md)
+All figures are at `0aa028e`, with 100 fF to GND on each output. Powered P45, 45/45 points pass ([record](../sim/level_shifter/records/20261228-050953-0aa028e.md)); two cross-supply pairs at tt, 27 °C, 2/2 pass ([record](../sim/level_shifter/records/20261228-051104-0aa028e.md)):
 
-With VDDL grounded at tt and 27 °C, the 1 ns step to 5.00 V produced a 57.83 mV peak on OUT. The 1 µs, 1 ms and 10 ms ramps to 5.50 V produced peaks of 9.67 mV, 17.9 µV and 2.83 µV. The 1.98 V input drew at most 1.846 µA. The powered and fail-safe records reported zero terminal or rail violations. Removing No and Rout made all four FS.1 checks fail. [Fail-safe N0 record](../sim/level_shifter_failsafe/records/20261220-034943-3616bec.md) · [NC-1 negative control](../sim/level_shifter_failsafe/records/20261220-034942-3616bec.md)
-
-### P45 and cross-supply results
-
-Powered P45, 45/45 points pass ([record](../sim/level_shifter/records/20261228-042911-4976ead.md)); two cross-supply pairs at tt, 27 °C, 2/2 pass ([record](../sim/level_shifter/records/20261228-043039-4976ead.md)):
-
-| Quantity (100 fF per output) | P45 min … max | Cross pairs min … max |
+| Quantity | P45 min … max | Cross pairs min … max |
 |---|---|---|
-| OUT delay, rising | 1.60 … 3.44 ns | 1.83 … 2.92 ns |
-| OUT delay, falling | 21.0 … 25.2 ns | 21.1 … 24.5 ns |
-| OUT rise time | 0.98 … 2.22 ns | 1.33 … 1.67 ns |
-| OUT fall time | 8.40 … 15.3 ns | 9.92 … 12.2 ns |
-| OUT high / VDDH | 99.64 … 99.79% | 99.71 … 99.74% |
-| OUTB high / VDDH | 96.12 … 96.57% | 96.12 … 96.51% |
-| OUTB low | 16.7 … 36.7 mV | 18.5 … 30.1 mV |
-| Static I(VDDH) | 51.1 … 62.9 µA | 51.3 … 62.7 µA |
+| OUT delay (50 %), rising | 6.23 … 9.00 ns | 6.08 … 8.50 ns |
+| OUT delay (50 %), falling | 17.2 … 31.4 ns | 21.1 … 26.0 ns |
+| OUT rise time (10–90 %) | 105 … 137 ns | 114 … 123 ns |
+| OUT fall time (90–10 %) | 19.5 … 33.7 ns | 22.9 … 28.4 ns |
+| OUT high / VDDH | 94.59 … 94.72 % | 94.65 … 94.68 % |
+| OUTB high / VDDH | 98.49 … 98.82 % | 98.54 … 98.77 % |
+| OUTB low | 0.67 … 1.45 mV | 0.74 … 1.20 mV |
+| Static I(VDDH) | 7.80 … 9.55 µA | 7.80 … 9.54 µA |
 
-Fail-safe P45 with VDDL grounded, 45/45 points pass ([record](../sim/level_shifter_failsafe/records/20261228-040149-9c66db5.md)). Peak OUT for the 1 ns step is 30.8 … 146.8 mV (worst at fs, 125 °C, 5.50 V) against the 200 mV FS.1 limit. The 1 µs ramp peaks at no more than 11.1 mV and the slower ramps at no more than 39 µV. The 1.98 V input draws 1.83 … 2.23 µA.
+The fail-safe bench runs with VDDL grounded:
 
-## Open: static current
+45/45 points pass, one record per process shard ([tt](../sim/level_shifter_failsafe/records/20261228-051315-0aa028e.md), [ss](../sim/level_shifter_failsafe/records/20261228-051512-0aa028e.md), [ff](../sim/level_shifter_failsafe/records/20261228-051629-0aa028e.md), [sf](../sim/level_shifter_failsafe/records/20261228-051811-0aa028e.md), [fs](../sim/level_shifter_failsafe/records/20261228-052123-0aa028e.md)). Worst peak OUT is 30.3 mV for the 1 ns step (146.8 mV before) and 10.4 mV for the 1 µs ramp, against the 200 mV FS.1 limit. The 1.98 V input draws at most 2.03 µA. No SOA violations.
 
-This cell draws up to **62.9 µA** from VDDH. Spec row IQ.1 allows the **whole block** 80 µA at every point, with a 40 µA target at N0, so this cell alone exceeds the N0 target and leaves about 17 µA for everything else. No budget allocation has been made, and stage #6 should not treat this interface as final. The bench bounds the cell's I(VDDH) at 80 µA only to catch drift; passing that check does not show that the block meets IQ.1. The current comes from Rup while the pull-down stack is on, so a topology without that static path (for example a cross-coupled latch) is the expected fix.
+## Known limitation: slow OUT edges
+
+OUT takes **105–137 ns** to rise from 10 % to 90 %. The earlier resistor-loaded cell (records at `4976ead`) took 0.98–2.22 ns, and its fall time was 8.4–15.3 ns against 19.5–33.7 ns here. No spec row bounds this cell's edge time, so no check fails. Stage #6 needs to accept or buffer these edges before relying on this interface. The likely cause, not yet confirmed by a probe, is that the latch and OUT charge through Rsup from a VHI node with no decoupling capacitor. Reducing Rsup or decoupling VHI is the first thing to try, and either needs the P45 and fail-safe matrices rerun.
+
+## Static current
+
+The cell draws **7.8–9.55 µA** from VDDH, against the 80 µA that spec row IQ.1 allows the whole block (40 µA target at N0). No per-cell budget has been allocated. The bench limits the cell to 20 µA to catch drift; that limit is not a budget allocation.
