@@ -97,7 +97,7 @@ C {devices/lab_pin.sym} 420 4330 2 0 {name=l81 lab=GP}
 C {devices/lab_pin.sym} 380 4300 0 0 {name=l82 lab=ACT}
 C {devices/lab_pin.sym} 420 4270 2 0 {name=l83 lab=VDDH}
 C {devices/lab_pin.sym} 420 4300 2 0 {name=l84 lab=VDDH}
-C {sky130_fd_pr/pfet_g5v0d10v5.sym} 1900 4300 0 0 {name=MPP2 W=320 L=0.5 nf=1 model=pfet_g5v0d10v5 spiceprefix=X}
+C {sky130_fd_pr/pfet_g5v0d10v5.sym} 1900 4300 0 0 {name=MPP2 W=240 L=0.5 nf=1 model=pfet_g5v0d10v5 spiceprefix=X}
 C {devices/lab_pin.sym} 1920 4330 2 0 {name=l86 lab=GP}
 C {devices/lab_pin.sym} 1880 4300 0 0 {name=l87 lab=GNB}
 C {devices/lab_pin.sym} 1920 4270 2 0 {name=l88 lab=VDDH}

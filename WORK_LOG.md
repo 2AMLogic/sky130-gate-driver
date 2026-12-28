@@ -4,6 +4,21 @@ Chronological record of merged pull requests and closed issues.
 
 ## Entries
 
+### 2026-12-26
+
+- **PR #38**: sim(output_stage): derive the NC-3 control summary from the graded misses
+- **PR #36**: sim(output_stage_sweep): parse each sweep waveform once for bench metrics and peak stress
+- **PR #35**: Record the output stage over grid P45 (#27)
+- **PR #32**: Output stage: reduce GNB overshoot with a measured MPP2 resize
+- **Issue #37** (closed): Reuse P45 failures for the NC-3 control summary
+- **Issue #33** (closed): Parse each GNB sweep waveform once for bench metrics and peak stress
+- **Issue #27** (closed): Record the output stage alone over the 45-point PVT grid
+- **Issue #26** (closed): Output stage: measure and reduce the GNB overshoot that breaks SOA.1 at 5.50 V
+
+### 2026-12-25
+
+- **PR #29**: WIP(sim): sizing-sweep renderer for the output-stage GNB overshoot (#26)
+
 ### 2026-12-22
 
 - **PR #23**: fix(sim): reuse the generic run preflight in the output-stage bench

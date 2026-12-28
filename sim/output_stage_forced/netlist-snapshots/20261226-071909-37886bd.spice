@@ -1,0 +1,20 @@
+* Frozen netlist snapshot for record 20261226-071909-37886bd
+* sha256     : a9642f3b15861fef3e50be78e8ca39d6d8d7e9c075f889893d3f34e81eff1e8c
+* This is a verbatim copy taken at record time. Do not edit.
+* output_stage component bench: forced-output drive (spec DRV.2 to DRV.5).
+* Harness fragment: models, corner sections, .temp and the control block are
+* supplied by sim/harness; the DUT subckt (design/output_stage.spice) is
+* inlined by sim/harness/output_stage.py ahead of this include.
+VDDH VDDH GND DC {vdd_val}
+VEN EN GND DC {vdd_val}
+VIN IN GND PWL(0 0 10n 0 11n {vdd_val} 60n {vdd_val} 61n 0 100n 0)
+* XF0: OUT held at 0 V; IN rises -> peak source current (DRV.2)
+VF0 O0 GND DC 0
+XF0 IN EN VDDH GND O0 output_stage
+* XFH: OUT held at VDDH; IN falls -> peak sink current (DRV.3)
+VFH OH GND DC {vdd_val}
+XFH IN EN VDDH GND OH output_stage
+* XFHM: OUT held at VDDH/2; IN high -> pull-up resistance (DRV.4), IN low ->
+* pull-down resistance (DRV.5)
+VFHM OHM GND DC {vdd_val/2}
+XFHM IN EN VDDH GND OHM output_stage

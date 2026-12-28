@@ -226,7 +226,8 @@ requested three corrections:
   the output stage has 111 device-terminal readings above 5.5 V, worst 5.651 V
   ([record](../../sim/output_stage/records/20261220-084952-ba4317e.md) for the
   count; [`design/output_stage.md`](../../design/output_stage.md) for the worst
-  value). It is a miss. #26 owns the circuit work. The selection that kept SOA.1 binding
+  value). The count was graded under the `|V_BS| ≤ 5.5 V` magnitude rule that
+  point 12 replaces, so it is a magnitude-rule count. It is a miss. #26 owns the circuit work. The selection that kept SOA.1 binding
   there (`keep-soa1`, #15) was automated, not an operator ruling; ratifying
   SOA.1 would confirm it.
 - **SOA.3, left `proposed`, has two recorded misses**, 0.404 V and 0.440 V
@@ -240,6 +241,16 @@ fall), not the ±0.20 V values, which stay `proposed`. Fixing the window before
 
 ## Consequences
 
-- Records graded against the 19 rows need no re-grading unless a later record
-  supersedes a row.
+- Points 12 and 13 change how SOA.1, SOA.2 and UVL.5 / NC-2 are graded.
+  Records graded against these rows under the superseded magnitude `VBS` and
+  undirected hold-low rules are owed a re-grade, when their traces are next
+  produced. That set includes the output-stage records
+  [`20261220-084914-385f0fa`](../../sim/output_stage/records/20261220-084914-385f0fa.md)
+  (`soa_violations` 0 at `tt`, 27 °C, 5.00 V) and
+  [`20261220-084952-ba4317e`](../../sim/output_stage/records/20261220-084952-ba4317e.md)
+  (`soa_violations` 111 at HH). Both are magnitude-rule counts, so the 0 is not
+  evidence that the signed rule passes. It also includes every other record
+  whose `VBS` was graded by magnitude.
+- Records graded against the rest of the 19 rows need no re-grading unless a
+  later record supersedes a row.
 - Records graded against the 18 `proposed` rows may have to be graded again.
