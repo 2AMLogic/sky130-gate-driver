@@ -145,6 +145,8 @@ def exporting(tb, groups, directory):
     nodes = {
         pin for _, group in groups for dev, _ in group for _, a, b in dev.terminal_pairs() for pin in (a, b)
     }
+    # The rail checks read VDDH even when no MOS terminal connects to it.
+    nodes |= {pins["vddh"] for pins, _ in groups}
     vectors = [f"v({node})" for node in sorted(nodes - {"0"})]
     currents = ["i(vh)", "i(vl)", "i(vi)"] if tb.experiment == LOGIC else ["i(vh)", "i(vbias)"]
     lines, exports = [], []
@@ -249,6 +251,12 @@ def run(
         points = build_grid([CORNERS["tt"]], [27], [4.5, 5.5] if cross_pairs else [5.0])
         subset_reason = subset_reason or (
             "Cross-supply pairs at tt, 27 C" if cross_pairs else "Nominal point N0"
+        )
+    # Two points covers the cross-supply pairs. Anything larger is a grid.
+    if len(points) > 2 and not os.environ.get("RS_COMMIT"):
+        raise ValueError(
+            f"{len(points)} points is a grid: submit it to the batch fleet (see "
+            "sim/level_shifter/README.md) or pass --nominal or --cross-pairs"
         )
     if write and set(points) != set(gd.p45_grid()) and not subset_reason.strip():
         raise ValueError("A recorded subset needs --subset-reason")

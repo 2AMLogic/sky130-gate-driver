@@ -20,7 +20,7 @@ A written run stores an append-only Markdown record in the experiment's `records
 
 ## Batch matrix
 
-The component driver takes no selection flag for P45. Use `--cross-pairs` on the powered bench for the two independent supply pairs. Submit these jobs from a batch-capable host. For example, with `submit` pointing to the fleet's `infra/aws/repo-script-submit.py`, the powered matrix runs with
+The component driver takes no selection flag for P45, and refuses more than two points unless the batch runner's `RS_COMMIT` is set. Use `--cross-pairs` on the powered bench for the two independent supply pairs. Submit these jobs from a batch-capable host. For example, with `submit` pointing to the fleet's `infra/aws/repo-script-submit.py`, the powered matrix runs with
 
 ```sh
 python3 "$submit" --source-dir . --commit "$(git rev-parse HEAD)" \

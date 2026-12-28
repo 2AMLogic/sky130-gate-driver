@@ -53,7 +53,7 @@ class ComponentTests(unittest.TestCase):
         groups = ls.instances(tb, ls.DUT_PATH.read_text())
         self.assertEqual([pins["in"] for pins, _ in groups], ["in", "in_f", "in_dc"])
         self.assertTrue(all(pins["vddl"] == "0" for pins, _ in groups))
-        self.assertTrue(all(len(group) == 4 for _, group in groups))
+        self.assertTrue(all(len(group) == 9 for _, group in groups))
 
     def test_op_and_transient_trace_shapes(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -67,6 +67,19 @@ class ComponentTests(unittest.TestCase):
                 ls.read_trace(trace, False)
             # Unequally spaced samples require a time-weighted current.
             self.assertEqual(ls.mean_current([0, 2, 8], [-4, 0, 0]), 0.5)
+
+    def test_a_local_grid_is_refused(self):
+        with patch.dict(ls.os.environ, clear=True):
+            with self.assertRaisesRegex(ValueError, "batch fleet"):
+                ls.run(ls.LOGIC, write=False)
+
+    def test_vddh_is_exported_without_a_mos_terminal_on_it(self):
+        tb = ls.load(ls.SIM_DIR / ls.FAILSAFE)
+        groups = ls.instances(tb, ls.DUT_PATH.read_text())
+        deck, _ = ls.exporting(tb, groups, Path("unused"))
+        writes = [line for line in deck.analyses if line.startswith("wrdata")]
+        self.assertTrue(writes)
+        self.assertTrue(all("v(vddh)" in line.split() for line in writes))
 
     def test_disposable_and_written_runs_grade_the_same_failed_limit(self):
         def simulated(tb, pdk, point, work, *, num_threads, log_dir, extra_subckts):
