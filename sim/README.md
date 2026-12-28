@@ -5,15 +5,23 @@ sim-harness-core scaffold (see `harness/README.md`) plus `gate_driver.py`, the
 block's measurement layer on top of it; `tests/` is the hermetic suite that
 proves those measurements read a waveform correctly.
 
-The [level-shifter benches](level_shifter/README.md) exercise the schematic as a
-standalone component. The Hermetic tests below check the measurement machinery
-on synthetic waveforms with known answers.
+The [level-shifter benches](level_shifter/README.md) exercise the level-shifter
+schematic as a standalone component, and the output-stage component records are
+listed below. The measurement machinery comes with a proof that it is right: an
+extractor that mis-reads a trace would turn every later record into a confident
+wrong number, so the extractors are proven first, on synthetic waveforms with
+analytically known answers.
 
 | Path | What it is |
 |---|---|
 | `harness/` | Generic sim-harness-core: PDK discovery, the five-corner sweep, deck composition, append-only evidence records (`harness/README.md`). |
 | `harness/gate_driver.py` | Block-specific measurements on top of the core: timing, peak current, `R_ON`, UVLO thresholds, shoot-through charge, terminal SOA, and the grid-P45 helper. Stdlib only; imports the core's `corners` and never restates it. |
 | `tests/` | Hermetic `unittest` suites on synthetic waveforms. No ngspice, no PDK, no `klt`. |
+| `harness/output_stage.py` | Output-stage component bench driver (issue #6): inlines the DUT netlist, exports traces, and derives DT.1 dead time (`gate_dead_time`), ST.1 shoot-through charge, timing, hold-low, forced-output drive and terminal SOA from them with the `gate_driver` extractors. Its `render` / `collect` pair records the three benches over grid P45 through `klt sim` (issue #27), grading every point against the every-point column of the spec and N0 against the N0 column. |
+| `harness/level_shifter.py` | Level-shifter component bench driver (issue #4): composes the deck with the exported netlist and grades levels, FS.1/FS.2 and terminal SOA. |
+| `level_shifter/`, `level_shifter_failsafe/` | the level-shifter benches and their append-only `records/` (`level_shifter/README.md`). |
+| `output_stage/`, `output_stage_forced/`, `output_stage_nc3/` | the output-stage benches (manifest, fragment) and their append-only `records/`: single-point records and, each, one 45-point record of the full-duration bench; `design/output_stage.md` reads them. |
+| `output_stage_sweep/` | the `GNB` sizing sweep (issue #26): `sweep.py` renders decks for a grid of design points and tabulates the fleet's traces through the same extractors; `results/` holds the committed tables and `klt sim` reports; `README.md` is the result. Exploratory comparisons, not records. |
 
 ## Running the hermetic checks
 
@@ -36,6 +44,34 @@ validates the shape of the pin; it installs nothing.
 
 Running the harness itself (`python3 -m harness.cli ...` from `sim/`) needs a
 PDK; see `harness/README.md`.
+
+From `sim/`, run `python3 -m harness.output_stage run output_stage --no-write`
+to check the N0 point (tt, 27 °C, 5.00 V). To record the same run, replace
+`--no-write` with `--subset-reason "N0 component characterization"`.
+`--corners`, `--temps` and `--supplies` each accept one local override.
+Submit multi-point grids with `klt sim --wait-for-capacity 600`. Both local
+modes evaluate the manifest limits and exit with status 1 for a failed check.
+
+To record a bench over all 45 points, render its decks, submit them to the
+batch fleet and collect the run into one append-only record. The decks are
+the full-duration bench, unchanged, so a grid point reads as the single-point
+record of the same netlist; the derived rows come back from the traces the
+fleet returns, through the same `evaluate`:
+
+```
+python3 -m harness.output_stage render output_stage output_stage/_build/grid
+klt sim output_stage/_build/grid/request.json --wait-for-capacity 600 \
+    --require-pdk-match -o output_stage/_build/grid/out \
+    --report-out output_stage/_build/grid/report.json
+python3 -m harness.output_stage collect output_stage output_stage/_build/grid
+```
+
+`collect` refuses a bench that changed since `render`, a deck whose SHA-256
+is not the one the report says ran, and a worker on another PDK revision.
+Every requested point gets a result; a unit that did not run, did not pass or
+did not export its trace is a failed point in an error record, never dropped.
+The record grades every point against the every-point column of the spec and
+N0 against the N0 column; the manifests themselves carry the N0 column only.
 
 ## Waveform input contract
 

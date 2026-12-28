@@ -1,3 +1,11 @@
 # Schematics
 
-The [level shifter](level_shifter.md) supplies complementary high-domain control signals to the pre-driver. Its xschem schematic and SPICE subcircuit are in this directory.
+Schematics (xschem) and their `klt netlist` exports. `xschemrc` is the project
+symbol search path the netlister is given (`--rcfile design/xschemrc`).
+
+| File | What it is |
+|---|---|
+| [`output_stage.sch`](output_stage.sch), [`output_stage.spice`](output_stage.spice) | break-before-make pre-driver and 5 V push-pull output stage (issue #6): the schematic and the netlist `klt netlist --block` exports from it, kept in step with `klt netlist --check` |
+| [`output_stage.md`](output_stage.md) | ports, topology, sizing, SOA notes and the N0 evidence records of the output stage |
+| [`level_shifter.sch`](level_shifter.sch), [`level_shifter.spice`](level_shifter.spice) | fail-safe level shifter supplying complementary high-domain control signals to the pre-driver (issue #4) |
+| [`level_shifter.md`](level_shifter.md) | interface, topology and N0 measurements of the level shifter |

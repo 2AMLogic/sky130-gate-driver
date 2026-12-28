@@ -1,0 +1,25 @@
+* Frozen netlist snapshot for record 20261220-073348-3f6df4b
+* sha256     : 000bda51e853c48bd2dd45ff266a6dd665b9784bfc530f36858ffc450ab842e8
+* This is a verbatim copy taken at record time. Do not edit.
+* output_stage component bench: the TIM.1 edge train into 1.0 nF, EN hold-low and EN edges.
+* Harness fragment: models, corner sections, .temp and the control block are
+* supplied by sim/harness; the DUT subckt (design/output_stage.spice) is
+* inlined by sim/harness/output_stage.py ahead of this include.
+* IN is the VDDH-domain output of the level shifter (#4): 0 to VDDH, 1 ns edges.
+VDDH VDDH GND DC {vdd_val}
+* XDRV: enabled, IN 100 kHz 50 % duty (spec TIM.1); the first rise is at 1 us
+* so the operating point is settled before the first edge
+VINDRV INDRV GND PWL(0 0 1u 0 1.001u {vdd_val} 6u {vdd_val} 6.001u 0 11u 0 11.001u {vdd_val} 16u {vdd_val} 16.001u 0 21u 0 21.001u {vdd_val} 22u {vdd_val})
+VENDRV ENDRV GND DC {vdd_val}
+CLOAD OUTDRV GND 1n
+XDRV INDRV ENDRV VDDH GND OUTDRV output_stage
+* XENT: EN held at 0 V while IN toggles, and sits high for half of every period
+VINENT INENT GND PWL(0 0 1u 0 1.001u {vdd_val} 6u {vdd_val} 6.001u 0 11u 0 11.001u {vdd_val} 16u {vdd_val} 16.001u 0 21u 0 21.001u {vdd_val} 22u {vdd_val})
+VENENT ENENT GND DC 0
+CLOADENT OUTENT GND 1n
+XENT INENT ENENT VDDH GND OUTENT output_stage
+* XENR: IN held high, EN 100 kHz 50 % duty with its edges 3.5 us from IN's
+VINENR INENR GND DC {vdd_val}
+VENENR ENENR GND PWL(0 {vdd_val} 3.5u {vdd_val} 3.501u 0 8.5u 0 8.501u {vdd_val} 13.5u {vdd_val} 13.501u 0 18.5u 0 18.501u {vdd_val} 22u {vdd_val})
+CLOADENR OUTENR GND 1n
+XENR INENR ENENR VDDH GND OUTENR output_stage

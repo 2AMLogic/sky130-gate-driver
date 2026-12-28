@@ -1,0 +1,10 @@
+# Project-local xschem configuration for design/*.sch, used as
+#   klt netlist design/<block>.sch -o design/<block>.spice --block --pdk sky130A \
+#       --rcfile design/xschemrc --relative-paths --canonical-wrap
+# klt exports PDK_ROOT and PDK for the run and starts xschem with --rcfile, so
+# this file is the only place the symbol search path is built. Symbol
+# references carry their directory part (devices/ipin.sym,
+# sky130_fd_pr/pfet_g5v0d10v5.sym), so the path holds the parent directories.
+set XSCHEM_LIBRARY_PATH {}
+append XSCHEM_LIBRARY_PATH :${XSCHEM_SHAREDIR}/xschem_library
+append XSCHEM_LIBRARY_PATH :$env(PDK_ROOT)/$env(PDK)/libs.tech/xschem

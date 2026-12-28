@@ -1,0 +1,77 @@
+{
+  "name": "output_stage_forced",
+  "netlist": "output_stage_forced_tb.spice",
+  "description": "Break-before-make pre-driver and 5 V push-pull output stage into forced outputs: peak source and sink current (DRV.2, DRV.3), pull-up and pull-down on-resistance (DRV.4, DRV.5), and terminal SOA on every DUT device.",
+  "claim": "At N0 the output stage delivers I_PK,SRC >= 0.30 A with OUT at 0 V, I_PK,SNK >= 0.25 A with OUT at VDDH, R_ON <= 10 ohms each way with OUT at VDDH/2, with no DUT terminal outside SOA.1 or SOA.3.",
+  "netlist_provenance": "schematic",
+  "nominal_supply_v": 5.0,
+  "supply_tolerance": 0.1,
+  "temperatures_c": [
+    -40,
+    27,
+    125
+  ],
+  "corners": [
+    "mos"
+  ],
+  "options": [
+    "method=gear"
+  ],
+  "analyses": [
+    "set wr_singlescale",
+    "set wr_vecnames",
+    "tran 0.05n 100n 0 0.05n",
+    "let i_o0 = i(vf0)",
+    "let i_oh = i(vfh)",
+    "let i_ohm = i(vfhm)"
+  ],
+  "measure": {
+    "i_peak_source_a": "0",
+    "i_peak_sink_a": "0",
+    "r_on_pullup_ohm": "0",
+    "r_on_pulldown_ohm": "0",
+    "soa_violations": "0",
+    "soa_rail_violations": "0"
+  },
+  "checks": {
+    "i_peak_source_a": {
+      "min": 0.3,
+      "description": "DRV.2: peak source current with OUT held at 0 V and IN rising >= 0.30 A at N0"
+    },
+    "i_peak_sink_a": {
+      "min": 0.25,
+      "description": "DRV.3: peak sink current with OUT held at VDDH and IN falling >= 0.25 A at N0"
+    },
+    "r_on_pullup_ohm": {
+      "max": 10,
+      "description": "DRV.4: (VDDH - V_OUT) / I_OUT with OUT held at VDDH/2 and IN high <= 10 ohm at N0"
+    },
+    "r_on_pulldown_ohm": {
+      "max": 10,
+      "description": "DRV.5: V_OUT / (-I_OUT) with OUT held at VDDH/2 and IN low <= 10 ohm at N0"
+    },
+    "soa_violations": {
+      "max": 0,
+      "description": "gate_driver.soa_check on every DUT terminal over the whole transient: SOA.1 VGS, VGD, VBS <= 5.5 V and VDS <= 11.0 V"
+    },
+    "soa_rail_violations": {
+      "max": 0,
+      "description": "SOA.3: no VDDH-domain node above VDDH + 0.20 V nor below -0.20 V"
+    }
+  },
+  "evidence": {
+    "record_kind": "corner-matrix",
+    "extra": {
+      "DUT": "design/output_stage.spice, subckt output_stage: the klt netlist export of design/output_stage.sch (sha256 in 'DUT sha256')",
+      "Stimulus": "IN rises at 10 ns and falls at 60 ns with 1 ns edges; EN at VDDH; OUT forced by an ideal voltage source at 0 V, VDDH and VDDH/2 (one instance each); i_out is the current through that source, positive when the driver sources",
+      "Peak current windows": "DRV.2 uses max i_o0 from the start of the IN rise at 10 ns to the start of the fall at 60 ns. DRV.3 uses -min i_oh from 60 ns to the end of the transient at 100 ns.",
+      "Resistance windows": "mean of V_OUT and I_OUT from 25 ns to 55 ns (IN high, pull-up) and from 70 ns to 99 ns (IN low, pull-down)",
+      "SOA limits": "sky130_fd_pr__*_g5v0d10v5: VGS, VGD, VBS 5.5 V, VDS 11.0 V (SOA.1); every DUT node within VDDH +/- 0.20 V (SOA.3)"
+    },
+    "notes": [
+      "Every measure entry is the literal 0: the derived values are computed by sim/harness/output_stage.py from the wrdata traces the retained deck exports after its analysis, and merged under these names before the limits are evaluated.",
+      "Limits are the proposed N0 column of spec/target-spec.md; grid P45 and mismatch Monte Carlo evidence is downstream in #7 and #8.",
+      "Simulation options: method=gear. With ngspice's default trapezoidal integration the small internal nodes ring numerically at the fast gate-drive edges; gear gives the same timing without the ringing."
+    ]
+  }
+}

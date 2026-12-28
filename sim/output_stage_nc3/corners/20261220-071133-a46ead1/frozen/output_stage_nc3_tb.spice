@@ -1,0 +1,27 @@
+* NC-3 known-bad variant of design/output_stage: break-before-make feedback
+* removed. The input stage and the output devices are the DUT's (same sizes and
+* junction areas); GN and GP are plain inverters of ACT with the DUT's
+* turn-on strengths, so both output gates switch together and the dead time is
+* zero. This variant exists only to prove the Q_ST and dead-time checks fail.
+.subckt output_stage_nc3 IN EN VDDH GND OUT
+XMNNA N1 IN N1M GND sky130_fd_pr__nfet_g5v0d10v5 W=10 L=0.5 nf=1 ad=2.9 as=2.9 pd=20.58 ps=20.58 nrd=0.029 nrs=0.029 sa=0 sb=0 sd=0
+XMNNB N1M EN GND GND sky130_fd_pr__nfet_g5v0d10v5 W=10 L=0.5 nf=1 ad=2.9 as=2.9 pd=20.58 ps=20.58 nrd=0.029 nrs=0.029 sa=0 sb=0 sd=0
+XMPNA N1 IN VDDH VDDH sky130_fd_pr__pfet_g5v0d10v5 W=20 L=0.5 nf=1 ad=5.8 as=5.8 pd=40.58 ps=40.58 nrd=0.0145 nrs=0.0145 sa=0 sb=0 sd=0
+XMPNB N1 EN VDDH VDDH sky130_fd_pr__pfet_g5v0d10v5 W=20 L=0.5 nf=1 ad=5.8 as=5.8 pd=40.58 ps=40.58 nrd=0.0145 nrs=0.0145 sa=0 sb=0 sd=0
+XMNA ACT N1 GND GND sky130_fd_pr__nfet_g5v0d10v5 W=10 L=0.5 nf=1 ad=2.9 as=2.9 pd=20.58 ps=20.58 nrd=0.029 nrs=0.029 sa=0 sb=0 sd=0
+XMPA ACT N1 VDDH VDDH sky130_fd_pr__pfet_g5v0d10v5 W=20 L=0.5 nf=1 ad=5.8 as=5.8 pd=40.58 ps=40.58 nrd=0.0145 nrs=0.0145 sa=0 sb=0 sd=0
+XMGN GN ACT GND GND sky130_fd_pr__nfet_g5v0d10v5 W=40 L=0.5 nf=1 ad=11.6 as=11.6 pd=80.58 ps=80.58 nrd=0.00725 nrs=0.00725 sa=0 sb=0 sd=0
+XMGNP GN ACT VDDH VDDH sky130_fd_pr__pfet_g5v0d10v5 W=40 L=0.5 nf=1 ad=11.6 as=11.6 pd=80.58 ps=80.58 nrd=0.00725 nrs=0.00725 sa=0 sb=0 sd=0
+XMGP GP ACT GND GND sky130_fd_pr__nfet_g5v0d10v5 W=12 L=0.5 nf=1 ad=3.48 as=3.48 pd=24.58 ps=24.58 nrd=0.0241666666666667 nrs=0.0241666666666667 sa=0 sb=0 sd=0
+XMGPP GP ACT VDDH VDDH sky130_fd_pr__pfet_g5v0d10v5 W=8 L=0.5 nf=1 ad=2.32 as=2.32 pd=16.58 ps=16.58 nrd=0.03625 nrs=0.03625 sa=0 sb=0 sd=0
+XMP1 OUT GP VDDH VDDH sky130_fd_pr__pfet_g5v0d10v5 W=1000 L=0.5 nf=100 ad=145 as=147.9 pd=1029 ps=1049.58 nrd=0.00029 nrs=0.00029 sa=0 sb=0 sd=0
+XMP2 OUT GP VDDH VDDH sky130_fd_pr__pfet_g5v0d10v5 W=1000 L=0.5 nf=100 ad=145 as=147.9 pd=1029 ps=1049.58 nrd=0.00029 nrs=0.00029 sa=0 sb=0 sd=0
+XMN1 OUT GN GND GND sky130_fd_pr__nfet_g5v0d10v5 W=500 L=0.5 nf=50 ad=72.5 as=75.4 pd=514.5 ps=535.08 nrd=0.00058 nrs=0.00058 sa=0 sb=0 sd=0
+XMN2 OUT GN GND GND sky130_fd_pr__nfet_g5v0d10v5 W=500 L=0.5 nf=50 ad=72.5 as=75.4 pd=514.5 ps=535.08 nrd=0.00058 nrs=0.00058 sa=0 sb=0 sd=0
+.ends
+* The TIM.1 edge train of sim/output_stage, into the same 1.0 nF load.
+VDDH VDDH GND DC {vdd_val}
+VIN INNC3 GND PWL(0 0 1u 0 1.001u {vdd_val} 6u {vdd_val} 6.001u 0 11u 0 11.001u {vdd_val} 16u {vdd_val} 16.001u 0 21u 0 21.001u {vdd_val} 22u {vdd_val})
+VEN ENNC3 GND DC {vdd_val}
+CLOAD OUTNC3 GND 1n
+XNC3 INNC3 ENNC3 VDDH GND OUTNC3 output_stage_nc3
