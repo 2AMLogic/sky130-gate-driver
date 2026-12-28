@@ -69,6 +69,12 @@
     },
     "in_high_current_a": {
       "max": 1e-05
+    },
+    "i_vddh_static_a": {
+      "max": 8e-05
+    },
+    "i_vddl_static_a": {
+      "max": 1e-05
     }
   },
   "evidence": {
