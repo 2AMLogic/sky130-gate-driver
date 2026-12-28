@@ -24,32 +24,30 @@ The [component guide](../sim/level_shifter/README.md) documents the load, wavefo
 
 ## Evidence status for the current netlist
 
-**The current netlist is not fully verified.** At `220643d`:
+**The current netlist is not fully verified.** The committed DUT (`dut_sha256` `5445df06…`) is the one graded by the `220643d` records.
 
-- Powered P45: 44/45 points pass. `sf`, 125 °C, 5.00 V fails: the simulator's initial operating point put `VHI` at about 71 V on a 5 V supply, which is not physical, and `OUT` then never switched. A bad solver convergence is the likely cause; this has not been confirmed. At the 44 passing points delay skew is 0.53–3.70 ns, rise time 21–25 ns and static I(VDDH) 8.7–10.6 µA.
-- Cross-supply pairs: 2/2 pass ([record](../sim/level_shifter/records/20261228-060519-220643d.md)). The P45 run is [this record](../sim/level_shifter/records/20261228-060120-220643d.md).
-- Fail-safe P45: not recorded. Only N0 was run locally (pass, not recorded); the NC-1 negative control failed FS.1 as required.
-
-The figures below are for the **previous** topology (`0aa028e`).
+- Powered P45: 44/45 points pass, record status `error` ([record](../sim/level_shifter/records/20261228-060120-220643d.md)). `sf`, 125 °C, 5.00 V did not complete: the initial operating point put `VHI` at about 71 V on a 5 V supply, so `OUT` never switched.
+- That point has since been reproduced locally. A `.nodeset` on `VHI` in the bench selects the physical solution (`VHI` 4.96 V), and a disposable run of the point then passes. A nodeset is only an initial guess and leaves the DUT unchanged. P45 has not been re-run with it.
+- Cross-supply pairs: 2/2 pass ([record](../sim/level_shifter/records/20261228-060519-220643d.md)).
+- Fail-safe P45: **not recorded**, so FS.1 and FS.2 are verified at N0 only, by unrecorded local runs. The NC-1 negative control fails FS.1 as required.
 
 ## Interface measurements
 
-All figures are at `0aa028e`, with 100 fF to GND on each output. Powered P45, 45/45 points pass ([record](../sim/level_shifter/records/20261228-050953-0aa028e.md)); two cross-supply pairs at tt, 27 °C, 2/2 pass ([record](../sim/level_shifter/records/20261228-051104-0aa028e.md)):
+The committed netlist, with 100 fF to GND on each output. The P45 column covers the 44 completed points, **not** `sf`, 125 °C, 5.00 V:
 
-| Quantity | P45 min … max | Cross pairs min … max |
-|---|---|---|
-| OUT delay (50 %), rising | 6.23 … 9.00 ns | 6.08 … 8.50 ns |
-| OUT delay (50 %), falling | 17.2 … 31.4 ns | 21.1 … 26.0 ns |
-| OUT rise time (10–90 %) | 105 … 137 ns | 114 … 123 ns |
-| OUT fall time (90–10 %) | 19.5 … 33.7 ns | 22.9 … 28.4 ns |
-| OUT high / VDDH | 94.59 … 94.72 % | 94.65 … 94.68 % |
-| OUTB high / VDDH | 98.49 … 98.82 % | 98.54 … 98.77 % |
-| OUTB low | 0.67 … 1.45 mV | 0.74 … 1.20 mV |
-| Static I(VDDH) | 7.80 … 9.55 µA | 7.80 … 9.54 µA |
+| Quantity | N0 | 44 of 45 points, min … max | Cross pairs min … max |
+|---|---|---|---|
+| OUT delay (50 %), rising | 6.84 ns | 5.72 … 9.27 ns | 5.73 … 8.70 ns |
+| OUT delay (50 %), falling | 9.14 ns | 6.60 … 12.52 ns | 9.09 … 10.00 ns |
+| Delay skew | 2.30 ns | 0.53 … 3.70 ns | 0.39 … 4.27 ns |
+| OUT rise time (10–90 %) | 22.6 ns | 21.0 … 25.0 ns | 22.1 … 23.3 ns |
+| OUT fall time (90–10 %) | 10.0 ns | 8.09 … 13.13 ns | 9.88 … 10.89 ns |
+| OUT high / VDDH | 96.94 % | 96.86 … 97.00 % | 96.93 … 96.96 % |
+| OUTB high / VDDH | 99.17 % | 99.11 … 99.22 % | 99.12 … 99.20 % |
+| OUTB low | 0.95 mV | 0.69 … 1.49 mV | 0.76 … 1.23 mV |
+| Static I(VDDH) | 9.62 µA | 8.65 … 10.60 µA | 8.65 … 10.59 µA |
 
-The fail-safe bench runs with VDDL grounded:
-
-45/45 points pass, one record per process shard ([tt](../sim/level_shifter_failsafe/records/20261228-051315-0aa028e.md), [ss](../sim/level_shifter_failsafe/records/20261228-051512-0aa028e.md), [ff](../sim/level_shifter_failsafe/records/20261228-051629-0aa028e.md), [sf](../sim/level_shifter_failsafe/records/20261228-051811-0aa028e.md), [fs](../sim/level_shifter_failsafe/records/20261228-052123-0aa028e.md)). Worst peak OUT is 30.3 mV for the 1 ns step (146.8 mV before) and 10.4 mV for the 1 µs ramp, against the 200 mV FS.1 limit. The 1.98 V input draws at most 2.03 µA. No SOA violations.
+Records from earlier topologies are kept under `sim/`; they do not describe this netlist.
 
 ## Delay skew
 
@@ -61,4 +59,4 @@ The 10–90 % edge times use VDDH as the reference (as TIM.2 does), while OUT se
 
 ## Static current
 
-The cell draws **7.8–9.55 µA** from VDDH, against the 80 µA that spec row IQ.1 allows the whole block (40 µA target at N0). No per-cell budget has been allocated. The bench limits the cell to 20 µA to catch drift; that limit is not a budget allocation.
+The cell draws **8.65–10.60 µA** from VDDH (44 completed points), against the 80 µA that spec row IQ.1 allows the whole block (40 µA target at N0). No per-cell budget has been allocated. The bench limits the cell to 20 µA to catch drift; that limit is not a budget allocation.
