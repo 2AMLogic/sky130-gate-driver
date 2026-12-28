@@ -24,4 +24,23 @@ At tt, 27 °C, VDDL = 1.80 V and VDDH = 5.00 V, the IN-to-OUT 50% delay measured
 
 With VDDL grounded at tt and 27 °C, the 1 ns step to 5.00 V produced a 57.83 mV peak on OUT. The 1 µs, 1 ms and 10 ms ramps to 5.50 V produced peaks of 9.67 mV, 17.9 µV and 2.83 µV. The 1.98 V input drew at most 1.846 µA. The powered and fail-safe records reported zero terminal or rail violations. Removing No and Rout made all four FS.1 checks fail. [Fail-safe N0 record](../sim/level_shifter_failsafe/records/20261220-034943-3616bec.md) · [NC-1 negative control](../sim/level_shifter_failsafe/records/20261220-034942-3616bec.md)
 
-P45 and the two cross-supply pairs still require batch evidence before stage #6 can rely on this interface across the operating range.
+### P45 and cross-supply results
+
+Powered P45, 45/45 points pass ([record](../sim/level_shifter/records/20261228-034853-9c66db5.md)); two cross-supply pairs at tt, 27 °C, 2/2 pass ([record](../sim/level_shifter/records/20261228-035712-9c66db5.md)):
+
+| Quantity (100 fF per output) | P45 min … max | Cross pairs min … max |
+|---|---|---|
+| OUT delay, rising | 1.60 … 3.44 ns | 1.83 … 2.92 ns |
+| OUT delay, falling | 21.0 … 25.2 ns | 21.1 … 24.5 ns |
+| OUT rise time | 0.98 … 2.22 ns | 1.33 … 1.67 ns |
+| OUT fall time | 8.40 … 15.3 ns | 9.92 … 12.2 ns |
+| OUT high / VDDH | 99.64 … 99.79% | 99.71 … 99.74% |
+| OUTB high / VDDH | 96.12 … 96.57% | 96.12 … 96.51% |
+| OUTB low | 16.7 … 36.7 mV | 18.5 … 30.1 mV |
+| Static I(VDDH) | 51.1 … 62.9 µA | 51.3 … 62.7 µA |
+
+Fail-safe P45 with VDDL grounded, 45/45 points pass ([record](../sim/level_shifter_failsafe/records/20261228-040149-9c66db5.md)). Peak OUT for the 1 ns step is 30.8 … 146.8 mV (worst at fs, 125 °C, 5.50 V) against the 200 mV FS.1 limit. The 1 µs ramp peaks at no more than 11.1 mV and the slower ramps at no more than 39 µV. The 1.98 V input draws 1.83 … 2.23 µA.
+
+## Open: static current
+
+This cell draws up to **62.9 µA** from VDDH. Spec row IQ.1 allows the **whole block** 80 µA at every point, with a 40 µA target at N0, so this cell alone exceeds the N0 target and leaves about 17 µA for everything else. No budget allocation has been made, and stage #6 should not treat this interface as final. The bench bounds the cell's I(VDDH) at 80 µA only to catch drift; passing that check does not show that the block meets IQ.1. The current comes from Rup while the pull-down stack is on, so a topology without that static path (for example a cross-coupled latch) is the expected fix.
