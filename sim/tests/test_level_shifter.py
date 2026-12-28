@@ -33,6 +33,17 @@ class ComponentTests(unittest.TestCase):
         self.assertEqual(result["out_low_v"], 0)
         self.assertAlmostEqual(result["outb_high_fraction"], 5.4 / 5.5)
 
+    def test_off_rail_solution_is_reported_when_extraction_fails(self):
+        with (
+            patch.object(ls, "read_trace", return_value=([0, 1], {})),
+            patch.object(ls, "powered", side_effect=ValueError("lh edges do not pair")),
+        ):
+            exports = [(Path("unused"), False, "logic")]
+            for counts, message in (((0, 0, 42), "off-rail.*42 rail.*do not pair"), ((0, 0, 0), "^lh edges")):
+                with patch.object(ls, "stress", return_value=counts):
+                    with self.assertRaisesRegex(ValueError, message):
+                        ls.evaluate(ls.LOGIC, exports, [], 1.8, 5.0, "")
+
     def test_independent_input_is_never_a_rail_tracking_exception(self):
         mos = ls.gd.Device("m", "in", "vddl", "0", "0")
         pins = {"vddl": "vddl", "vddh": "vddh"}

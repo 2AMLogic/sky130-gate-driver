@@ -206,7 +206,15 @@ def evaluate(slug, exports, groups, vddl, vddh, log):
         out["soa_rail_tracking_exceptions"] += exceptions
         out["soa_rail_violations"] += rail
         if slug == LOGIC:
-            out.update(powered(t, v, vddl, vddh))
+            try:
+                out.update(powered(t, v, vddl, vddh))
+            except ValueError as exc:
+                if not (out["soa_violations"] or rail):
+                    raise
+                # An off-rail solution is the diagnosis; a missing edge is a symptom.
+                raise ValueError(
+                    f"off-rail solution ({out['soa_violations']} SOA, {rail} rail violations): {exc}"
+                ) from exc
         else:
             target = vddh if ramp == "step" else 5.5
             if not math.isclose(v["vddh"][-1], target) or (not op and abs(v["vddh"][0]) > 1e-6):

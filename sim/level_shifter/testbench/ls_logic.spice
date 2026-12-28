@@ -11,3 +11,7 @@ VLF vddl_f 0 {ls_vddl}
 XOPEN in_f vddh_f vddl_f 0 out_f outb_f level_shifter
 COF out_f 0 100f
 CBF outb_f 0 100f
+* The res_xhigh_po model admits a spurious DC root (VHI near 71 V on a 5 V
+* supply, seen at sf/125 C/5.00 V). Start the solver on the physical branch.
+* A nodeset is only an initial guess; it does not hold the node.
+.nodeset v(xdut.vhi)={vdd_val} v(xopen.vhi)={vdd_val}

@@ -11,3 +11,6 @@ COF out_f 0 100f
 CBF outb_f 0 100f
 COD out_dc 0 100f
 CBD outb_dc 0 100f
+* Initial guess only, for the settled .op solves: the res_xhigh_po model admits
+* a spurious root with VHI far above the supply.
+.nodeset v(xdut.vhi)={ls_target} v(xopen.vhi)={ls_target} v(xbias.vhi)={ls_target}
