@@ -24,18 +24,17 @@ The [component guide](../sim/level_shifter/README.md) documents the load, wavefo
 
 ## Evidence status for the current netlist
 
-**The current netlist is not fully verified.** The committed DUT (`dut_sha256` `5445df06…`) is the one graded by the `220643d` records.
+Full-grid verification is pending for the committed DUT (`dut_sha256` `5445df06…`).
 
-- Powered P45: 44/45 points pass, record status `error` ([record](../sim/level_shifter/records/20261228-060120-220643d.md)). `sf`, 125 °C, 5.00 V did not complete: the initial operating point put `VHI` at about 71 V on a 5 V supply, so `OUT` never switched.
-- That point has since been reproduced locally. A `.nodeset` on `VHI` in the bench selects the physical solution (`VHI` 4.96 V), and a disposable run of the point then passes. A nodeset is only an initial guess and leaves the DUT unchanged. P45 has not been re-run with it.
-- Cross-supply pairs: 2/2 pass ([record](../sim/level_shifter/records/20261228-060519-220643d.md)).
-- Fail-safe P45: **not recorded**, so FS.1 and FS.2 are verified at N0 only, by unrecorded local runs. The NC-1 negative control fails FS.1 as required.
+- The earlier [powered P45 run](../sim/level_shifter/records/20261228-060120-220643d.md) completed 44 of 45 points and recorded an error. At `sf`, 125 °C, 5.00 V, the solver put `VHI` at 71.33 V and `OUT` never switched. The [single-point replay](../sim/level_shifter/records/20261228-071703-417ee6e.md) uses bench `.nodeset` initial guesses and passes with `VHI` at 4.959 V and zero SOA or rail violations. The powered P45 rerun is outstanding.
+- [Powered N0](../sim/level_shifter/records/20261228-071558-417ee6e.md) and both [cross-supply pairs](../sim/level_shifter/records/20261228-071605-417ee6e.md) pass with the revised bench.
+- FS.1 and FS.2 pass at [N0](../sim/level_shifter_failsafe/records/20261228-071558-417ee6e.md) and at [`fs`, 125 °C, 5.50 V](../sim/level_shifter_failsafe/records/20261228-071751-417ee6e.md). The 1 ns step peaks at 27.8 mV and 32.0 mV respectively. Peak input current is 1.84 µA and 1.88 µA. Both points report zero SOA or rail violations and zero floating-node warnings. Opening both pull-down paths at N0 trips all four FS.1 checks. The fail-safe P45 run is outstanding.
 
 ## Interface measurements
 
-The committed netlist, with 100 fF to GND on each output. The P45 column covers the 44 completed points, **not** `sf`, 125 °C, 5.00 V:
+The load is 100 fF to GND on each output. The P45 column covers the 44 points that completed in the earlier matrix. The replay at `sf`, 125 °C, 5.00 V measured 6.76 ns rising delay, 9.21 ns falling delay and 2.45 ns skew.
 
-| Quantity | N0 | 44 of 45 points, min … max | Cross pairs min … max |
+| Quantity | N0 | Earlier P45, 44 completed points | Cross pairs min … max |
 |---|---|---|---|
 | OUT delay (50 %), rising | 6.84 ns | 5.72 … 9.27 ns | 5.73 … 8.70 ns |
 | OUT delay (50 %), falling | 9.14 ns | 6.60 … 12.52 ns | 9.09 … 10.00 ns |
