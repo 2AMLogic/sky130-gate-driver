@@ -26,7 +26,7 @@ With VDDL grounded at tt and 27 °C, the 1 ns step to 5.00 V produced a 57.83 mV
 
 ### P45 and cross-supply results
 
-Powered P45, 45/45 points pass ([record](../sim/level_shifter/records/20261228-034853-9c66db5.md)); two cross-supply pairs at tt, 27 °C, 2/2 pass ([record](../sim/level_shifter/records/20261228-035712-9c66db5.md)):
+Powered P45, 45/45 points pass ([record](../sim/level_shifter/records/20261228-042911-4976ead.md)); two cross-supply pairs at tt, 27 °C, 2/2 pass ([record](../sim/level_shifter/records/20261228-043039-4976ead.md)):
 
 | Quantity (100 fF per output) | P45 min … max | Cross pairs min … max |
 |---|---|---|
