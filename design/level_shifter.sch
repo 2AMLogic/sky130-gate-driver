@@ -12,21 +12,21 @@ C {devices/iopin.sym} 500 -680 0 0 {name=p4 lab=GND}
 C {devices/opin.sym} 640 -680 0 0 {name=p5 lab=OUT}
 C {devices/opin.sym} 780 -680 0 0 {name=p6 lab=OUTB}
 T {Isolated latch supply} 80 -600 0 0 0.32 0.32 {}
-C {sky130_fd_pr/res_xhigh_po.sym} 160 -520 0 0 {name=Rsup W=0.35 L=4}
+C {sky130_fd_pr/res_xhigh_po.sym} 160 -520 0 0 {name=Rsup W=0.35 L=2}
 C {devices/lab_pin.sym} 160 -490 0 0 {name=l101 lab=VDDH}
 C {devices/lab_pin.sym} 160 -550 0 0 {name=l102 lab=VHI}
 C {devices/lab_pin.sym} 140 -520 0 0 {name=l103 lab=GND}
-C {sky130_fd_pr/res_xhigh_po.sym} 400 -520 0 0 {name=Rbl W=0.35 L=450}
+C {sky130_fd_pr/res_xhigh_po.sym} 400 -520 0 0 {name=Rbl W=0.35 L=300}
 C {devices/lab_pin.sym} 400 -490 0 0 {name=l104 lab=GND}
 C {devices/lab_pin.sym} 400 -550 0 0 {name=l105 lab=VHI}
 C {devices/lab_pin.sym} 380 -520 0 0 {name=l106 lab=GND}
 T {Supply-qualified cross-coupled latch} 80 -440 0 0 0.32 0.32 {}
-C {sky130_fd_pr/pfet_g5v0d10v5.sym} 140 -360 0 0 {name=Pin W=1 L=2 nf=1 ad=0.29 as=0.29 pd=2.58 ps=2.58 nrd=0.29 nrs=0.29}
+C {sky130_fd_pr/pfet_g5v0d10v5.sym} 140 -360 0 0 {name=Pin W=2 L=1 nf=1 ad=0.58 as=0.58 pd=4.58 ps=4.58 nrd=0.145 nrs=0.145}
 C {devices/lab_pin.sym} 160 -390 0 0 {name=l107 lab=VHI}
 C {devices/lab_pin.sym} 120 -360 0 0 {name=l108 lab=LATB}
 C {devices/lab_pin.sym} 160 -330 0 0 {name=l109 lab=OUTB}
 C {devices/lab_pin.sym} 160 -360 0 0 {name=l110 lab=VHI}
-C {sky130_fd_pr/pfet_g5v0d10v5.sym} 400 -360 0 0 {name=Pinb W=1 L=2 nf=1 ad=0.29 as=0.29 pd=2.58 ps=2.58 nrd=0.29 nrs=0.29}
+C {sky130_fd_pr/pfet_g5v0d10v5.sym} 400 -360 0 0 {name=Pinb W=2 L=1 nf=1 ad=0.58 as=0.58 pd=4.58 ps=4.58 nrd=0.145 nrs=0.145}
 C {devices/lab_pin.sym} 420 -390 0 0 {name=l111 lab=VHI}
 C {devices/lab_pin.sym} 380 -360 0 0 {name=l112 lab=OUTB}
 C {devices/lab_pin.sym} 420 -330 0 0 {name=l113 lab=LATB}
@@ -99,6 +99,6 @@ C {devices/lab_pin.sym} 160 250 0 0 {name=l162 lab=OUTB}
 C {sky130_fd_pr/cap_mim_m3_1.sym} 340 220 0 0 {name=Cmid W=8 L=8}
 C {devices/lab_pin.sym} 340 190 0 0 {name=l163 lab=MID}
 C {devices/lab_pin.sym} 340 250 0 0 {name=l164 lab=GND}
-C {sky130_fd_pr/cap_mim_m3_1.sym} 520 220 0 0 {name=Clat W=18 L=18}
+C {sky130_fd_pr/cap_mim_m3_1.sym} 520 220 0 0 {name=Clat W=12 L=12}
 C {devices/lab_pin.sym} 520 190 0 0 {name=l165 lab=LATB}
 C {devices/lab_pin.sym} 520 250 0 0 {name=l166 lab=GND}

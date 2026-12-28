@@ -179,6 +179,7 @@ def powered(t, v, vddl, vddh):
     values = gd.timing(t, v["in"], v["out"], vddl=vddl, vddh=vddh).summary()
     return {
         **values,
+        "t_pd_skew_s": abs(values["t_pd_lh_s"] - values["t_pd_hl_s"]),
         "out_high_fraction": min(hi["out"]) / vddh,
         "out_low_v": max(lo["out"]),
         "outb_high_fraction": min(lo["outb"]) / vddh,

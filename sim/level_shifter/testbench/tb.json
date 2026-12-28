@@ -31,6 +31,7 @@
     "floating_out_peak_v": "0",
     "t_pd_lh_s": "0",
     "t_pd_hl_s": "0",
+    "t_pd_skew_s": "0",
     "t_r_s": "0",
     "t_f_s": "0",
     "i_vddh_static_a": "0",
@@ -75,6 +76,9 @@
     },
     "i_vddl_static_a": {
       "max": 1e-05
+    },
+    "t_pd_skew_s": {
+      "max": 5e-09
     }
   },
   "evidence": {
