@@ -142,6 +142,11 @@ give peak absolute `VGD` on `MNX` of 5.630402 V on timing (`XENR`) and
 5.652066 V on forced output (`XF0`). At each peak the drain `GNB` is
 above supply and the gate `GN` is slightly below ground.
 
+Over all 15 high-line points of grid P45 the worst reading is `VGD` on `MNX`,
+with `GNB` above supply, at every point on both benches. The grid-wide worst is
+5.641081 V on timing and 5.663755 V on forced output, both at `ff`, 125 C:
+a miss against 5.5 V. [Per-point peaks](../sim/output_stage_sweep/records/20261229-eefc0fd-high-line-peaks.md)
+
 Issue #34 tried one 40 µm NMOS capacitor from `ACT` to `GNB`. The peaks
 fell to 5.620971 and 5.637618 V. SOA.1 still missed on both benches and
 the capacitor itself added above-limit readings. The schematic retains the
@@ -238,8 +243,10 @@ point. **SOA.1 misses at every 5.50 V point**, 15 of 45, with 111 readings
 each in the timing bench and 119 in the forced bench; the 4.50 V and 5.00 V
 points have none. That is the HH miss of the previous section at every
 corner, so it persists across the grid (#15); SOA.3 passes everywhere. The
-peak voltage and node for the other 14 high-line points per bench remain
-open on #34.
+[high-line peak record](../sim/output_stage_sweep/records/20261229-eefc0fd-high-line-peaks.md)
+(#34) gives each point's worst voltage and node. The grid-wide worst is `GNB`
+at `ff`, 125 C, 5.50 V: 5.641081 V on timing and 5.663755 V on forced output,
+both misses.
 
 Read against the N0 bounds, TIM.4 would also miss away from N0: at 125 C the
 data delay mismatch is 5.17 to 5.56 ns at the `tt`, `ff`, `ss` and `fs`

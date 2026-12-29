@@ -34,7 +34,11 @@ Issue #34 tested one circuit change at `tt`, 27 °C, 5.50 V. Coupling
 VGD from 5.6304 to 5.6210 V on timing and from 5.6521 to 5.6376 V on forced
 output. The candidate missed on both benches and added six and nine
 above-limit terminal pairs, respectively. Retain the current schematic.
-The grid-wide worst voltage is still open. [Full-duration comparison](../../sim/output_stage_sweep/records/20261229-3829014-high-line.md)
+[Full-duration comparison](../../sim/output_stage_sweep/records/20261229-3829014-high-line.md)
+
+Over the 15 high-line points with the current schematic, the grid-wide worst is
+`VGD` on `MNX`, with `GNB` above supply, at `ff`, 125 °C: 5.641081 V on timing
+and 5.663755 V on forced output. Both miss the 5.5 V bound. [Per-point peaks](../../sim/output_stage_sweep/records/20261229-eefc0fd-high-line-peaks.md)
 
 ## Alternatives and ratification
 
