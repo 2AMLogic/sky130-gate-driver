@@ -32,6 +32,11 @@ ROOT = SIM_DIR.parent
 DUT_PATH = ROOT / "design/level_shifter.spice"
 LOGIC = "level_shifter"
 FAILSAFE = "level_shifter_failsafe"
+POWERDOWN = "level_shifter_powerdown"
+# VDDH-domain nodes of the cell, graded one by one through the supply fall.
+FALL_NODES = ("vhi", "latb", "outb", "mid", "out")
+# The power-down deck ramps 0 -> 5.5 V -> 0 at 1 V/us.
+FALL_PEAK_V, FALL_START_S, FALL_END_S = 5.5, 5.5e-6, 11e-6
 HV_LIMITS = {"gs": 5.5, "gd": 5.5, "ds": 11.0, "bs": 5.5}
 LV_LIMITS = dict.fromkeys(HV_LIMITS, 1.95)
 FLOATING = re.compile(
@@ -66,6 +71,16 @@ def terminals(dut, instance, ports):
     return devices
 
 
+def low_domain(dut, instance, ports):
+    """Nodes on the VDDL side: drains and sources of each PFET whose body is VDDL."""
+    nodes = set()
+    for line in dut.lower().splitlines():
+        fields = line.split()
+        if len(fields) > 5 and fields[5].startswith("sky130_fd_pr__pfet") and fields[4] == "vddl":
+            nodes.update(ports.get(pin, f"{instance}.{pin}") for pin in (fields[1], fields[3]))
+    return nodes
+
+
 def instances(tb, dut):
     """Resolve every level_shifter instance from the frozen bench and DUT port lists."""
     ports = next(
@@ -78,7 +93,7 @@ def instances(tb, dut):
         fields = line.split()
         if fields and fields[-1] == "level_shifter" and fields[0].startswith("x"):
             pins = dict(zip(ports, fields[1:-1], strict=True))
-            groups.append((pins, terminals(dut, fields[0], pins)))
+            groups.append((pins, terminals(dut, fields[0], pins), low_domain(dut, fields[0], pins)))
     if not groups:
         raise ValueError("No level shifter instances in the bench")
     return groups
@@ -88,7 +103,7 @@ def stress(t, v, groups, *, op=False):
     """Count failing terminal peaks and samples outside the instantaneous HV rails."""
     violations = exceptions = 0
     rail = 0
-    for pins, group in groups:
+    for pins, group, low_nodes in groups:
         hv_nodes = set()
         devices = [dev for dev, _ in group]
         limits = {dev.name: HV_LIMITS if family == "g5v0d10v5" else LV_LIMITS for dev, family in group}
@@ -109,7 +124,7 @@ def stress(t, v, groups, *, op=False):
         for dev, family in group:
             if family == "g5v0d10v5":
                 hv_nodes.update((dev.drain, dev.source))
-        hv_nodes -= {"0", pins["vddh"], pins["vddl"]}
+        hv_nodes -= {"0", pins["vddh"], pins["vddl"], *low_nodes}
         rail += sum(
             value < -0.2 or value > vh + 0.2
             for node in hv_nodes
@@ -143,12 +158,12 @@ def read_trace(path, op):
 
 def exporting(tb, groups, directory):
     nodes = {
-        pin for _, group in groups for dev, _ in group for _, a, b in dev.terminal_pairs() for pin in (a, b)
+        pin for _, group, _ in groups for dev, _ in group for _, a, b in dev.terminal_pairs() for pin in (a, b)
     }
     # The rail checks read VDDH even when no MOS terminal connects to it.
-    nodes |= {pins["vddh"] for pins, _ in groups}
+    nodes |= {pins["vddh"] for pins, _, _ in groups}
     vectors = [f"v({node})" for node in sorted(nodes - {"0"})]
-    currents = ["i(vh)", "i(vl)", "i(vi)"] if tb.experiment == LOGIC else ["i(vh)", "i(vbias)"]
+    currents = ["i(vh)", "i(vbias)"] if tb.experiment == FAILSAFE else ["i(vh)", "i(vl)", "i(vi)"]
     lines, exports = [], []
     ramp = RAMP_NAMES[tb.params["ls_rise"]] if tb.experiment == FAILSAFE else "logic"
     for line in tb.analyses:
@@ -192,6 +207,29 @@ def powered(t, v, vddl, vddh):
     }
 
 
+def power_down(t, v, groups):
+    """SOA.3 margins on every sample of the VDDH fall, through its endpoint."""
+    rail = v["vddh"]
+    if (
+        not math.isclose(max(rail), FALL_PEAK_V)
+        or not math.isclose(t[-1], FALL_END_S)
+        or abs(rail[-1]) > 1e-6
+    ):
+        raise ValueError("VDDH did not complete the intended fall")
+    fall = [i for i, time in enumerate(t) if time >= FALL_START_S]
+    out = {}
+    under = -math.inf
+    for pins, group, _ in groups:
+        instance = group[0][0].name.split(".", 1)[0]
+        for name in FALL_NODES:
+            trace = v[pins.get(name, f"{instance}.{name}")]
+            key = name + "_fall_over_v"
+            out[key] = max(out.get(key, -math.inf), *(trace[i] - rail[i] for i in fall))
+            under = max(under, *(-trace[i] for i in fall))
+    out["fall_under_v"] = under
+    return out
+
+
 def evaluate(slug, exports, groups, vddl, vddh, log):
     out = {
         "floating_nodes": len(FLOATING.findall(log)),
@@ -215,6 +253,8 @@ def evaluate(slug, exports, groups, vddl, vddh, log):
                 raise ValueError(
                     f"off-rail solution ({out['soa_violations']} SOA, {rail} rail violations): {exc}"
                 ) from exc
+        elif slug == POWERDOWN:
+            out.update(power_down(t, v, groups))
         else:
             target = vddh if ramp == "step" else 5.5
             if not math.isclose(v["vddh"][-1], target) or (not op and abs(v["vddh"][0]) > 1e-6):
@@ -254,7 +294,12 @@ def run(
     points = build_grid(
         selected, tb.temperatures_c, supply_points(tb.nominal_supply_v, tb.supply_tolerance)
     )
-    if nominal or cross_pairs:
+    if slug == POWERDOWN:
+        if corners or cross_pairs:
+            raise ValueError("The power-down bench runs at its single point")
+        points = build_grid([CORNERS["tt"]], [27], [FALL_PEAK_V])
+        subset_reason = subset_reason or "Single point: 1 V/us VDDH fall at tt, 27 C"
+    elif nominal or cross_pairs:
         if cross_pairs and slug != LOGIC:
             raise ValueError("Cross-supply pairs apply to the powered logic bench")
         points = build_grid([CORNERS["tt"]], [27], [4.5, 5.5] if cross_pairs else [5.0])
@@ -378,7 +423,7 @@ def run(
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     p = parser.add_subparsers(dest="command", required=True).add_parser("run")
-    p.add_argument("experiment", choices=(LOGIC, FAILSAFE))
+    p.add_argument("experiment", choices=(LOGIC, FAILSAFE, POWERDOWN))
     selection = p.add_mutually_exclusive_group()
     selection.add_argument("--corners")
     selection.add_argument("--nominal", action="store_true")

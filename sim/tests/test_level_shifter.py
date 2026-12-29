@@ -47,13 +47,49 @@ class ComponentTests(unittest.TestCase):
     def test_independent_input_is_never_a_rail_tracking_exception(self):
         mos = ls.gd.Device("m", "in", "vddl", "0", "0")
         pins = {"vddl": "vddl", "vddh": "vddh"}
-        groups = [(pins, [(mos, "01v8")])]
+        groups = [(pins, [(mos, "01v8")], set())]
         v = {"0": [0, 0], "in": [0, 1.97], "vddl": [1.98, 1.98], "vddh": [5, 5]}
         # GD peaks at 1.98 on the independent input, GS at 1.97.
         # Only DS is wired directly across VDDL and ground.
         self.assertEqual(ls.stress([0, 1], v, groups), (2, 1, 0))
         v["vddl"] = [2, 2]
         self.assertEqual(ls.stress([0, 1], v, groups), (3, 0, 0))
+
+    def test_rail_check_grades_high_domain_nodes_only(self):
+        tb = ls.load(ls.SIM_DIR / ls.LOGIC)
+        groups = ls.instances(tb, ls.DUT_PATH.read_text())[:1]
+        pins, devices, low = groups[0]
+        self.assertEqual(low, {"vddl", "xdut.inb"})
+        names = {pin for dev, _ in devices for _, a, b in dev.terminal_pairs() for pin in (a, b)}
+        v = {name: [0.0] for name in names | {pins["vddh"], "0"}}
+        # Settled .op with VDDL present and VDDH absent: INB follows VDDL.
+        v["vddl"] = v["xdut.inb"] = [1.8]
+        self.assertEqual(ls.stress([0], v, groups, op=True), (0, 0, 0))
+        v["xdut.latb"] = [0.37]
+        self.assertEqual(ls.stress([0], v, groups, op=True), (0, 0, 1))
+        # INB still gets the terminal-stress check.
+        v["xdut.latb"], v["xdut.inb"] = [0.0], [6.0]
+        violations, _, rail = ls.stress([0], v, groups, op=True)
+        self.assertGreater(violations, 0)
+        self.assertEqual(rail, 0)
+
+    def test_power_down_grades_the_whole_fall_through_its_endpoint(self):
+        tb = ls.load(ls.SIM_DIR / ls.POWERDOWN)
+        groups = ls.instances(tb, ls.DUT_PATH.read_text())
+        deck, _ = ls.exporting(tb, groups, Path("unused"))
+        names = next(x for x in deck.analyses if x.startswith("wrdata")).split()[2:]
+        t = [0, ls.FALL_START_S, ls.FALL_END_S]
+        v = {name.removeprefix("v(").removesuffix(")"): [0.0] * 3 for name in names}
+        v["0"] = [0.0] * 3
+        v["vddh"] = [0, ls.FALL_PEAK_V, 0]
+        v["xdut.latb"] = [0, 5.4, 0.37]
+        v["xlow.mid"] = [0, 0, -0.3]
+        result = ls.power_down(t, v, groups)
+        self.assertAlmostEqual(result["latb_fall_over_v"], 0.37)
+        self.assertAlmostEqual(result["fall_under_v"], 0.3)
+        self.assertEqual(set(result) - set(tb.measure), set())
+        with self.assertRaisesRegex(ValueError, "intended fall"):
+            ls.power_down(t[:2], v, groups)
 
     def test_cross_supplies_and_captured_bias_ports(self):
         for vh, vl in ((4.5, 1.98), (5.5, 1.62)):
@@ -62,9 +98,9 @@ class ComponentTests(unittest.TestCase):
             self.assertNotEqual(ls.supply_pair(point, False), vl)
         tb = ls.load(ls.SIM_DIR / ls.FAILSAFE)
         groups = ls.instances(tb, ls.DUT_PATH.read_text())
-        self.assertEqual([pins["in"] for pins, _ in groups], ["in", "in_f", "in_dc"])
-        self.assertTrue(all(pins["vddl"] == "0" for pins, _ in groups))
-        self.assertTrue(all(len(group) == 9 for _, group in groups))
+        self.assertEqual([pins["in"] for pins, _, _ in groups], ["in", "in_f", "in_dc"])
+        self.assertTrue(all(pins["vddl"] == "0" for pins, _, _ in groups))
+        self.assertTrue(all(len(group) == 9 for _, group, _ in groups))
 
     def test_op_and_transient_trace_shapes(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -94,12 +130,12 @@ class ComponentTests(unittest.TestCase):
 
     def test_each_bench_initializes_vhi_for_every_level_shifter_instance(self):
         dut = ls.DUT_PATH.read_text()
-        for slug, rail in ((ls.LOGIC, "{vdd_val}"), (ls.FAILSAFE, "{ls_target}")):
+        for slug, rail in ((ls.LOGIC, "{vdd_val}"), (ls.FAILSAFE, "{ls_target}"), (ls.POWERDOWN, "0")):
             with self.subTest(bench=slug):
                 tb = ls.load(ls.SIM_DIR / slug)
                 instances = {
                     device.name.split(".", 1)[0]
-                    for _, devices in ls.instances(tb, dut)
+                    for _, devices, _ in ls.instances(tb, dut)
                     for device, _ in devices
                 }
                 guesses = []
