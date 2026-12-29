@@ -31,16 +31,22 @@ klt netlist design/level_shifter.sch -o design/level_shifter.spice --check --blo
 
 ## Evidence status for the current netlist
 
-For the committed DUT (`dut_sha256` `5445df06…`) the fail-safe P45 passes. The full powered rerun with the revised bench is tracked in [#42](https://github.com/2AMLogic/sky130-gate-driver/issues/42) as part of issue #4.
+The committed netlist has `dut_sha256` `aac30786…`. Records dated before 2026-12-29 09:00 UTC name `5445df06…`: the same file without its `** sch_path:` comment line. No circuit line differs, and this reproduces the earlier hash:
+
+```
+grep -v '^\*\* sch_path:' design/level_shifter.spice | sha256sum
+```
+
+The N0, cross-supply, negative-control and power-down records below are on `aac30786…`. **The fail-safe P45 and the `sf` single-point replay have not been re-run on those bytes**; both are on `5445df06…`, on which the fail-safe P45 passes. The re-run is carried with [#42](https://github.com/2AMLogic/sky130-gate-driver/issues/42). The full powered rerun with the revised bench is tracked in [#42](https://github.com/2AMLogic/sky130-gate-driver/issues/42) as part of issue #4.
 
 - The earlier [powered P45 run](../sim/level_shifter/records/20261228-060120-220643d.md) completed 44 of 45 points and recorded an error. At `sf`, 125 °C, 5.00 V, the solver put `VHI` at 71.33 V and `OUT` never switched. The [single-point replay](../sim/level_shifter/records/20261228-071703-417ee6e.md) uses bench `.nodeset` initial guesses and passes with `VHI` at 4.959 V and zero SOA or rail violations.
-- [Powered N0](../sim/level_shifter/records/20261228-071558-417ee6e.md) and both [cross-supply pairs](../sim/level_shifter/records/20261228-071605-417ee6e.md) pass with the revised bench.
-- FS.1 and FS.2 pass at all 45 PVT points, run as five process shards: [`tt`](../sim/level_shifter_failsafe/records/20261228-064218-9a50c1a.md), [`ss`](../sim/level_shifter_failsafe/records/20261228-065039-9a50c1a.md), [`ff`](../sim/level_shifter_failsafe/records/20261228-065245-9a50c1a.md), [`sf`](../sim/level_shifter_failsafe/records/20261228-070349-9a50c1a.md), [`fs`](../sim/level_shifter_failsafe/records/20261228-070433-9a50c1a.md). With `VDDL` at zero, `OUT` peaks at 32.0 mV (1 ns step, `fs`, 125 °C, 5.50 V) against the 0.20 V limit. Peak input current is 2.02 µA (`sf`, 125 °C, 5.50 V) against 10 µA. All points report zero SOA or rail violations and zero floating-node warnings.
-- The [NC-1 negative control](../sim/level_shifter_failsafe/records/20261229-080005-42a77e9.md) (both pull-down paths opened, at N0) trips all four FS.1 checks on the revised bench. Its record reads `fail` by design and names the mutated netlist (`dut_sha256` `568dae0b…`).
+- [Powered N0](../sim/level_shifter/records/20261229-092414-d61ed7d.md) and both [cross-supply pairs](../sim/level_shifter/records/20261229-092428-d61ed7d.md) pass with the revised bench.
+- [Fail-safe N0](../sim/level_shifter_failsafe/records/20261229-092446-d61ed7d.md) passes. On `5445df06…`, FS.1 and FS.2 pass at all 45 PVT points, run as five process shards: [`tt`](../sim/level_shifter_failsafe/records/20261228-064218-9a50c1a.md), [`ss`](../sim/level_shifter_failsafe/records/20261228-065039-9a50c1a.md), [`ff`](../sim/level_shifter_failsafe/records/20261228-065245-9a50c1a.md), [`sf`](../sim/level_shifter_failsafe/records/20261228-070349-9a50c1a.md), [`fs`](../sim/level_shifter_failsafe/records/20261228-070433-9a50c1a.md). With `VDDL` at zero, `OUT` peaks at 32.0 mV (1 ns step, `fs`, 125 °C, 5.50 V) against the 0.20 V limit. Peak input current is 2.02 µA (`sf`, 125 °C, 5.50 V) against 10 µA. All points report zero SOA or rail violations and zero floating-node warnings.
+- The [NC-1 negative control](../sim/level_shifter_failsafe/records/20261229-092725-d61ed7d.md) (both pull-down paths opened, at N0) trips all four FS.1 checks on the revised bench. Its record reads `fail` by design and names the mutated netlist (`dut_sha256` `3a742b18…`).
 
 ## Power-down: SOA.3 miss on the fast VDDH fall
 
-**This cell does not meet SOA.3 on a 1 V/µs VDDH fall.** With IN high and VDDL at 1.8 V, `LATB` is still 0.372 V above ground when VDDH reaches zero. SOA.3 allows VDDH(t) + 0.20 V, so the miss is 0.172 V. The [power-down record](../sim/level_shifter_powerdown/records/20261229-082355-f0f98eb.md) reads `fail` for this reason. It covers one point (`tt`, 27 °C, 0 → 5.5 → 0 V, 100 fF per output) on the DUT with `dut_sha256` `5445df06…`, and grades every sample of the fall through its endpoint.
+**This cell does not meet SOA.3 on a 1 V/µs VDDH fall.** With IN high and VDDL at 1.8 V, `LATB` is still 0.372 V above ground when VDDH reaches zero. SOA.3 allows VDDH(t) + 0.20 V, so the miss is 0.172 V. The [power-down record](../sim/level_shifter_powerdown/records/20261229-092823-d61ed7d.md) reads `fail` for this reason. It covers one point (`tt`, 27 °C, 0 → 5.5 → 0 V, 100 fF per output) on the DUT with `dut_sha256` `aac30786…`, and grades every sample of the fall through its endpoint.
 
 | Node | Largest V − VDDH(t) on the fall, over both input states | Margin to +0.20 V |
 |---|---:|---:|
