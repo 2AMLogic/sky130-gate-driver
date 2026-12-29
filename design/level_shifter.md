@@ -37,11 +37,11 @@ The committed netlist has `dut_sha256` `aac30786…`. Records dated before 2026-
 grep -v '^\*\* sch_path:' design/level_shifter.spice | sha256sum
 ```
 
-The N0, cross-supply, negative-control and power-down records below are on `aac30786…`. **The fail-safe P45 and the `sf` single-point replay have not been re-run on those bytes**; both are on `5445df06…`, on which the fail-safe P45 passes. The re-run is carried with [#42](https://github.com/2AMLogic/sky130-gate-driver/issues/42). The full powered rerun with the revised bench is tracked in [#42](https://github.com/2AMLogic/sky130-gate-driver/issues/42) as part of issue #4.
+Both P45 matrices and the N0, cross-supply, negative-control and power-down records below are on `aac30786…`.
 
-- The earlier [powered P45 run](../sim/level_shifter/records/20261228-060120-220643d.md) completed 44 of 45 points and recorded an error. At `sf`, 125 °C, 5.00 V, the solver put `VHI` at 71.33 V and `OUT` never switched. The [single-point replay](../sim/level_shifter/records/20261228-071703-417ee6e.md) uses bench `.nodeset` initial guesses and passes with `VHI` at 4.959 V and zero SOA or rail violations.
+- The [powered P45 run](../sim/level_shifter/records/20261229-133810-2fbc7a7.md) passes at all 45 PVT points. It supersedes the [44/45 run](../sim/level_shifter/records/20261228-060120-220643d.md), where the DC solve at `sf`, 125 °C, 5.00 V put `VHI` at 71.33 V. With the bench `.nodeset` on `VHI`, no point of this matrix shows a rail violation.
 - [Powered N0](../sim/level_shifter/records/20261229-092414-d61ed7d.md) and both [cross-supply pairs](../sim/level_shifter/records/20261229-092428-d61ed7d.md) pass with the revised bench.
-- [Fail-safe N0](../sim/level_shifter_failsafe/records/20261229-092446-d61ed7d.md) passes. On `5445df06…`, FS.1 and FS.2 pass at all 45 PVT points, run as five process shards: [`tt`](../sim/level_shifter_failsafe/records/20261228-064218-9a50c1a.md), [`ss`](../sim/level_shifter_failsafe/records/20261228-065039-9a50c1a.md), [`ff`](../sim/level_shifter_failsafe/records/20261228-065245-9a50c1a.md), [`sf`](../sim/level_shifter_failsafe/records/20261228-070349-9a50c1a.md), [`fs`](../sim/level_shifter_failsafe/records/20261228-070433-9a50c1a.md). With `VDDL` at zero, `OUT` peaks at 32.0 mV (1 ns step, `fs`, 125 °C, 5.50 V) against the 0.20 V limit. Peak input current is 2.02 µA (`sf`, 125 °C, 5.50 V) against 10 µA. All points report zero SOA or rail violations and zero floating-node warnings.
+- [Fail-safe N0](../sim/level_shifter_failsafe/records/20261229-092446-d61ed7d.md) passes. FS.1 and FS.2 pass at all 45 PVT points, run as five process shards: [`tt`](../sim/level_shifter_failsafe/records/20261229-143509-2fbc7a7.md), [`ss`](../sim/level_shifter_failsafe/records/20261229-133801-2fbc7a7.md), [`ff`](../sim/level_shifter_failsafe/records/20261229-131411-2fbc7a7.md), [`sf`](../sim/level_shifter_failsafe/records/20261229-132622-2fbc7a7.md), [`fs`](../sim/level_shifter_failsafe/records/20261229-133631-2fbc7a7.md). With `VDDL` at zero, `OUT` peaks at 32.0 mV (1 ns step, `fs`, 125 °C, 5.50 V) against the 0.20 V limit. Peak input current is 2.02 µA (`sf`, 125 °C, 5.50 V) against 10 µA. All points report zero SOA or rail violations and zero floating-node warnings.
 - The [NC-1 negative control](../sim/level_shifter_failsafe/records/20261229-092725-d61ed7d.md) (both pull-down paths opened, at N0) trips all four FS.1 checks on the revised bench. Its record reads `fail` by design and names the mutated netlist (`dut_sha256` `3a742b18…`).
 
 ## Power-down: SOA.3 miss on the fast VDDH fall
@@ -64,9 +64,9 @@ For simulations, set a top-level ngspice `.nodeset` on `v(<instance>.vhi)` for e
 
 The integrated input path owns the IN.2 hysteresis target. Verify the rising and falling IN trip points in the integrated bench (#7).
 
-The load is 100 fF to GND on each output. The ranges under **Partial powered P45** cover the 44 completed points from the earlier bench. With the revised bench, the single-point replay at `sf`, 125 °C, 5.00 V measured 6.76 ns rising delay, 9.21 ns falling delay and 2.45 ns skew.
+The load is 100 fF to GND on each output. The ranges under **Powered P45** cover all 45 points of the [powered run](../sim/level_shifter/records/20261229-133810-2fbc7a7.md).
 
-| Quantity | N0 | Partial powered P45, 44/45 | Cross pairs min … max |
+| Quantity | N0 | Powered P45, 45/45 | Cross pairs min … max |
 |---|---|---|---|
 | OUT delay (50 %), rising | 6.84 ns | 5.72 … 9.27 ns | 5.73 … 8.70 ns |
 | OUT delay (50 %), falling | 9.14 ns | 6.60 … 12.52 ns | 9.09 … 10.00 ns |
@@ -90,4 +90,4 @@ The 10–90 % edge times use VDDH as the reference (as TIM.2 does), while OUT se
 
 ## Static current
 
-The 44 completed points of the earlier powered P45 draw **8.65–10.60 µA** from VDDH. Spec row IQ.1 targets 80 µA for the whole block (40 µA at N0). The bench applies a 20 µA per-cell regression guard.
+The 45 points of the powered P45 draw **8.65–10.60 µA** from VDDH. Spec row IQ.1 targets 80 µA for the whole block (40 µA at N0). The bench applies a 20 µA per-cell regression guard.
