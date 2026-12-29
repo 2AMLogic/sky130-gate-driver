@@ -7,7 +7,7 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-29T01:28:49Z (snapshot; compare against live labels)_
+_Generated: 2026-12-29T09:21:16Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -45,13 +45,13 @@ Issues currently being built (`loom:building`).
 - **#4**: Implement the SKY130 fail-safe 1.8 V to 5 V level shifter
 - **#5**: Develop the cold-safe SKY130 driver UVLO supervisor
 - **#25**: Open the ratification PR for the target spec, DR-0001 and DR-0002
+- **#34**: Output stage: SOA.1 misses at every 5.50 V point of grid P45
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#12**: feat: add fail-safe level shifter netlist and component bench *(held)*
-- **#16**: feat: add cold-safe VDDH UVLO supervisor with P45 benches *(held)*
+_None._
 
 ## Approved (Awaiting Merge)
 
@@ -66,7 +66,8 @@ Issues carrying `loom:curated`.
 - **#4**: Implement the SKY130 fail-safe 1.8 V to 5 V level shifter *(curated)*
 - **#5**: Develop the cold-safe SKY130 driver UVLO supervisor *(curated)*
 - **#25**: Open the ratification PR for the target spec, DR-0001 and DR-0002 *(curated)*
-- **#34**: Output stage: SOA.1 misses at every 5.50 V point of grid P45 *(curated)* *(held)*
+- **#34**: Output stage: SOA.1 misses at every 5.50 V point of grid P45 *(curated)*
+- **#42**: Record the powered level-shifter P45 matrix *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
@@ -84,11 +85,11 @@ _None._
 | Very important | 0 |
 | Important | 1 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 3 |
+| In Progress (`loom:building`) | 4 |
 | Held, no other bucket | 4 |
-| PRs awaiting review | 2 |
+| PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 4 |
+| Curated | 5 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
