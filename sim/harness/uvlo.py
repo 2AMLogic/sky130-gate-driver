@@ -400,7 +400,7 @@ def batch_request(corner_ids: list[str], timeout_s: int) -> dict:
              "timeout_s": timeout_s}
             for corner_id in corner_ids
         ],
-        "options": {"require_pdk_match": True, "threads_per_worker": 1},
+        "options": {"require_pdk_match": True},
         "batch": {"capacity_wait_s": BATCH_CAPACITY_WAIT_S},
     }
 
