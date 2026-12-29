@@ -24,11 +24,12 @@ The [component guide](../sim/level_shifter/README.md) documents the load, wavefo
 
 ## Evidence status for the current netlist
 
-Full-grid verification is pending for the committed DUT (`dut_sha256` `5445df06…`).
+For the committed DUT (`dut_sha256` `5445df06…`) the fail-safe P45 passes. The powered P45 is still pending.
 
 - The earlier [powered P45 run](../sim/level_shifter/records/20261228-060120-220643d.md) completed 44 of 45 points and recorded an error. At `sf`, 125 °C, 5.00 V, the solver put `VHI` at 71.33 V and `OUT` never switched. The [single-point replay](../sim/level_shifter/records/20261228-071703-417ee6e.md) uses bench `.nodeset` initial guesses and passes with `VHI` at 4.959 V and zero SOA or rail violations. The powered P45 rerun is outstanding.
 - [Powered N0](../sim/level_shifter/records/20261228-071558-417ee6e.md) and both [cross-supply pairs](../sim/level_shifter/records/20261228-071605-417ee6e.md) pass with the revised bench.
-- FS.1 and FS.2 pass at [N0](../sim/level_shifter_failsafe/records/20261228-071558-417ee6e.md) and at [`fs`, 125 °C, 5.50 V](../sim/level_shifter_failsafe/records/20261228-071751-417ee6e.md). The 1 ns step peaks at 27.8 mV and 32.0 mV respectively. Peak input current is 1.84 µA and 1.88 µA. Both points report zero SOA or rail violations and zero floating-node warnings. Opening both pull-down paths at N0 trips all four FS.1 checks. The fail-safe P45 run is outstanding.
+- FS.1 and FS.2 pass at all 45 PVT points, run as five process shards: [`tt`](../sim/level_shifter_failsafe/records/20261228-064218-9a50c1a.md), [`ss`](../sim/level_shifter_failsafe/records/20261228-065039-9a50c1a.md), [`ff`](../sim/level_shifter_failsafe/records/20261228-065245-9a50c1a.md), [`sf`](../sim/level_shifter_failsafe/records/20261228-070349-9a50c1a.md), [`fs`](../sim/level_shifter_failsafe/records/20261228-070433-9a50c1a.md). With `VDDL` at zero, `OUT` peaks at 32.0 mV (1 ns step, `fs`, 125 °C, 5.50 V) against the 0.20 V limit. Peak input current is 2.02 µA (`sf`, 125 °C, 5.50 V) against 10 µA. All points report zero SOA or rail violations and zero floating-node warnings.
+- The NC-1 negative control (both pull-down paths opened, at N0) trips all four FS.1 checks.
 
 ## Interface measurements
 

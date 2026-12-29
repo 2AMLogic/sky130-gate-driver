@@ -1,0 +1,12 @@
+{
+  "out_peak_step_v": 0.02633507559241108,
+  "out_peak_1us_v": 0.01018882269986522,
+  "out_peak_1ms_v": 1.94491601422542e-05,
+  "out_peak_10ms_v": 2.62568981315664e-06,
+  "in_current_a": 1.837905525960831e-06,
+  "i_vddh_absent_a": 0.0001150137867097385,
+  "soa_violations": 0,
+  "soa_rail_violations": 0,
+  "floating_nodes": 0,
+  "soa_rail_tracking_exceptions": 0
+}
