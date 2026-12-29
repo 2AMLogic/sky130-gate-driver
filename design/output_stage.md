@@ -136,11 +136,23 @@ measured the worst excursion at `GNB` when `GP` rises. Its HH peak fell
 from 5.6507 V with the original 320 um `MPP2` to 5.6304 V with 240 um.
 [HH sweep data](../sim/output_stage_sweep/results/20261226-8a84415eda0a/table.csv)
 
-The cause is the one spec section 3.4 names: `VDDH,max` equals the 5.5 V gate
-limit, so any overshoot on any internal node is outside model validity. With
-1 ns edges every CMOS gate in the block couples a few tens of millivolts
-beyond the rails. The 0.130 V excursion on `GNB` is the largest. Any change
-to how SOA.1 or SOA.3 applies at HH requires a spec decision record.
+At 5.50 V a gate driven rail to rail has zero headroom against the
+5.5 V terminal limit. The full-duration reference traces at `tt`, 27 °C
+give peak absolute `VGD` on `MNX` of 5.630402 V on timing (`XENR`) and
+5.652066 V on forced output (`XF0`). At each peak the drain `GNB` is
+above supply and the gate `GN` is slightly below ground.
+
+Issue #34 tried one 40 µm NMOS capacitor from `ACT` to `GNB`. The peaks
+fell to 5.620971 and 5.637618 V. SOA.1 still missed on both benches and
+the capacitor itself added above-limit readings. The schematic retains the
+reference circuit. The [comparison record](../sim/output_stage_sweep/records/20261229-3829014-high-line.md)
+gives the simultaneous node voltages and hashes for all four runs.
+
+[DR-0004](../spec/decision-records/DR-0004-soa1-high-line.md) proposes
+keeping the SOA.1 terminal checks at high line. The disposition on #34 was
+auto-selected and awaits operator confirmation. Until ratification, #7
+reports each integrated point with an above-bound reading as a miss. Its
+zero-violation criterion remains unmet while any remain.
 
 ### Measured sizing trade at `GNB`
 
@@ -226,7 +238,8 @@ point. **SOA.1 misses at every 5.50 V point**, 15 of 45, with 111 readings
 each in the timing bench and 119 in the forced bench; the 4.50 V and 5.00 V
 points have none. That is the HH miss of the previous section at every
 corner, so it persists across the grid (#15); SOA.3 passes everywhere. The
-miss is carried as #34.
+peak voltage and node for the other 14 high-line points per bench remain
+open on #34.
 
 Read against the N0 bounds, TIM.4 would also miss away from N0: at 125 C the
 data delay mismatch is 5.17 to 5.56 ns at the `tt`, `ff`, `ss` and `fs`

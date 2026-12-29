@@ -16,8 +16,8 @@ general terms. Report other tooling problems to the owner of the affected
 tool or service, as with the fleet batch-capacity issue below
 ([`CLAUDE.md`](CLAUDE.md)).
 
-Status as of 2026-12-26, `main` @ `1d35c77`. This file orders the work; it is
-not evidence and sets no limit. The evidence of record is the append-only
+Status as of 2026-12-26 (`main` at `1d35c77`), with the SOA.1 disposition
+updated 2026-12-29. This file orders the work; it is not evidence and sets no limit. The evidence of record is the append-only
 records under [`sim/`](sim/README.md), the limits are the rows of
 [`spec/target-spec.md`](spec/target-spec.md) and the decisions are in
 [`spec/decision-records/`](spec/README.md). `WORK_PLAN.md` is a generated
@@ -44,11 +44,12 @@ Done and on `main`:
   against the proposed limits, every point against the every-point column and
   N0 against the N0 column (#27); the N0-to-worst ratios of the timing rows
   are input to spec §7 item 3.
-- **A recorded miss.** At the HH supply point (`tt`, 27 °C, 5.50 V) SOA.1 fails
-  with 111 device-terminal readings above 5.5 V, worst 5.651 V; SOA.3 passes.
-  It is recorded as a miss, not redefined
-  ([`design/output_stage.md`](design/output_stage.md) §The HH point, #15).
-  Over the grid it fails at every 5.50 V point (#27).
+- **SOA.1 misses at all 15 high-line points.** At 5.50 V each point has
+  111 above-limit terminal pairs on the timing bench and 119 on forced
+  output. At `tt`, 27 °C, one feedforward capacitor reduced the gate peaks
+  to 5.6210 and 5.6376 V. Both still exceed 5.5 V. #34 retains the
+  schematic and tracks the peak readout for the other 14 points on each
+  bench. DR-0004 proposes keeping SOA.1 at high line. [Design attempt](design/output_stage.md#the-hh-point-a-recorded-miss-against-soa1) · [Proposed DR-0004](spec/decision-records/DR-0004-soa1-high-line.md)
 
 Not on `main`: the level shifter, the UVLO supervisor, the integrated driver,
 its 45-point grid record, any mismatch Monte Carlo record, any layout. The
@@ -83,8 +84,8 @@ Both are held on the same thing; see Blocked and waiting.
     samples below 2.0 V, with any remaining miss carried into a mitigation
     assessment (DR-0002 D5). The two UVLO component tails recorded so far are
     misses under that condition (DR-0002 D3).
-  - Whether the HH SOA.1 miss on the output stage persists across the grid
-    (#15 left full-grid coverage to #7).
+  - SOA.1 on the integrated driver at 5.50 V. Record each above-bound
+    point as a miss. While any remain, #7's zero-violation criterion is unmet.
 - **Mismatch Monte Carlo and cold UVLO margin**
   ([#8](https://github.com/2AMLogic/sky130-gate-driver/issues/8)). Use the PVT
   record to justify the mismatch conditions. Run 200 samples per point on the
@@ -154,6 +155,6 @@ the project will proceed to layout or tape-out is open (question 4).
 
 1. Which pull request or issue carries the ratification of DR-0001 and DR-0002? Issue #1 is closed with the spec still `Status: proposed`, and no open issue tracks the EE review, the market review or the operator's ratification.
 2. Must the spec be ratified before #7 and #8 record full-grid evidence against it, or may that evidence be recorded against proposed rows and re-graded after ratification?
-3. The `keep-soa1` selection on #15 and the `grade-power-down` selection on #17 were auto-selected and are each marked "not an operator ruling". Does the operator confirm both, and is resolving the HH SOA.1 miss a design task that needs its own issue or part of #7?
+3. Does the operator confirm the automated selections on #15, #17 and #34? #34's bounded circuit attempt still misses SOA.1. DR-0004 proposes keeping the bound at 5.50 V, and #7 owns the integrated measurement. Ratification remains open.
 4. Is layout (DRC and LVS through `klt`, LT.1, LT.2, AREA.1) the committed stage after #8, and is a tape-out intended for this block? The README ladder names `silicon` but nothing in the repository commits to it.
 5. The README says "Design stage: spec" and "Nothing is designed yet" while `main` carries an output-stage schematic with recorded benches. Does the stage token advance only when the integrated driver of #7 is recorded, or should the prose be updated now?

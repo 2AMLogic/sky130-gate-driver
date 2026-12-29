@@ -279,12 +279,16 @@ def soa_summary(
     return violations, off_rail
 
 
-def read_wrdata(path: Path) -> tuple[list[float], dict[str, list[float]]]:
+def read_wrdata(path: Path, *, expected_sha256: str | None = None) -> tuple[list[float], dict[str, list[float]]]:
     """``(time, {vector: values})`` from a ``wrdata`` file written in
     single-scale form with a name header (``set wr_singlescale`` and ``set
     wr_vecnames``). A ``v(node)`` column becomes key ``node``; any other column
-    keeps its vector name."""
-    lines = path.read_text().splitlines()
+    keeps its vector name. When given a digest, parse only the bytes it identifies."""
+    raw = path.read_bytes()
+    if expected_sha256 is not None and hashlib.sha256(raw).hexdigest() != expected_sha256:
+        raise BenchError(f"{path}: SHA-256 differs from the recorded trace")
+    lines = raw.decode().splitlines()
+    del raw
     header = lines[0].split() if lines else []
     if len(header) < 2 or header[0] != "time":
         raise BenchError(f"{path.name}:1: expected a time column and at least one vector")
