@@ -221,7 +221,7 @@ def _supersedes_ok(tb, supersedes: str) -> bool:
 
 
 def _toolchain_preflight(
-    pdk, allow_drift: bool, warn_on_override: bool = False
+    pdk, allow_drift: bool, warn_on_override: bool = False, sim_dir: Path | None = None
 ) -> "int | tuple[str, dict]":
     """Shared pin preflight for ``run`` and ``selftest``.
 
@@ -231,6 +231,9 @@ def _toolchain_preflight(
     ``allow_drift``. Absent pin files keep the unpinned semantics.
     ``warn_on_override`` prints the drift when it is overridden (for
     commands with no saved Environment section to record it in).
+    ``sim_dir`` is the directory whose ``toolchain.json`` is read: this
+    module's ``SIM_DIR``, unless a block layer that keeps its own runs from
+    another simulation directory passes that one.
     """
     try:
         ngspice = ngspice_version()
@@ -239,7 +242,7 @@ def _toolchain_preflight(
         return 1
 
     try:  # a malformed pin file must not read as a satisfied toolchain
-        pins = toolchain_mod.load_pins(SIM_DIR)
+        pins = toolchain_mod.load_pins(SIM_DIR if sim_dir is None else sim_dir)
     except toolchain_mod.PinsError as exc:
         print(f"error: invalid toolchain pins: {exc}\n"
               "Fix sim/toolchain.json (or remove the bad key); nothing was simulated.",

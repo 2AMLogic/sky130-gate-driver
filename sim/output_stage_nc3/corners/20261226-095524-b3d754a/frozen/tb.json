@@ -1,0 +1,117 @@
+{
+  "name": "output_stage_nc3",
+  "netlist": "output_stage_nc3_tb.spice",
+  "description": "NC-3 known-bad control of spec section 6: the output stage with its break-before-make feedback removed, driven by the TIM.1 edge train into 1.0 nF. The record is expected to FAIL.",
+  "claim": "Known-bad control: with the cross-coupled feedback removed both output gates switch together, so the dead time is zero, the gate drives overlap and Q_ST exceeds 0.25 nC on at least one edge. The record is expected to FAIL; a PASS would mean the Q_ST and dead-time checks are broken, not that the variant is good.",
+  "netlist_provenance": "schematic (NC-3 known-bad variant: break-before-make feedback removed so the dead time is zero)",
+  "nominal_supply_v": 5.0,
+  "supply_tolerance": 0.1,
+  "temperatures_c": [
+    -40,
+    27,
+    125
+  ],
+  "corners": [
+    "mos"
+  ],
+  "options": [
+    "method=gear"
+  ],
+  "analyses": [
+    "set wr_singlescale",
+    "set wr_vecnames",
+    "save all @m.xnc3.xmp1.msky130_fd_pr__pfet_g5v0d10v5[id] @m.xnc3.xmp2.msky130_fd_pr__pfet_g5v0d10v5[id] @m.xnc3.xmn1.msky130_fd_pr__nfet_g5v0d10v5[id] @m.xnc3.xmn2.msky130_fd_pr__nfet_g5v0d10v5[id]",
+    "tran 0.2n 22u 0 0.2n",
+    "let ip_xnc3 = @m.xnc3.xmp1.msky130_fd_pr__pfet_g5v0d10v5[id] + @m.xnc3.xmp2.msky130_fd_pr__pfet_g5v0d10v5[id]",
+    "let in_xnc3 = @m.xnc3.xmn1.msky130_fd_pr__nfet_g5v0d10v5[id] + @m.xnc3.xmn2.msky130_fd_pr__nfet_g5v0d10v5[id]"
+  ],
+  "measure": {
+    "t_pd_s": "0",
+    "t_pd_lh_s": "0",
+    "t_pd_hl_s": "0",
+    "t_pd_mismatch_s": "0",
+    "t_r_s": "0",
+    "t_f_s": "0",
+    "out_high_v": "0",
+    "out_low_v": "0",
+    "t_dt_min_s": "0",
+    "gate_overlap_count": "0",
+    "q_st_lh_c": "0",
+    "q_st_hl_c": "0",
+    "q_rise_frac_min": "0",
+    "q_rise_frac_max": "0",
+    "q_fall_frac_min": "0",
+    "q_fall_frac_max": "0",
+    "soa_violations": "0",
+    "soa_rail_violations": "0"
+  },
+  "checks": {
+    "t_dt_min_s": {
+      "min": 2e-09,
+      "description": "DT.1: break-before-make dead time between the output gate drives crossing 50 % of VDDH >= 2 ns (expected to FAIL here)"
+    },
+    "gate_overlap_count": {
+      "max": 0,
+      "description": "NC-3: the two output gate drives never overlap (expected to FAIL here)"
+    },
+    "q_st_lh_c": {
+      "max": 2.5e-10,
+      "description": "ST.1: shoot-through charge per rising OUT edge <= 0.25 nC"
+    },
+    "q_st_hl_c": {
+      "max": 2.5e-10,
+      "description": "ST.1: shoot-through charge per falling OUT edge <= 0.25 nC (expected to FAIL here)"
+    },
+    "t_pd_s": {
+      "max": 2.5e-08,
+      "description": "TIM.1: data input 50 % to OUT 50 %, worst edge, <= 25 ns at N0 (informational here)"
+    },
+    "t_r_s": {
+      "max": 2e-08,
+      "description": "TIM.2: OUT 10 % to 90 % of VDDH into 1.0 nF <= 20 ns at N0 (informational here)"
+    },
+    "t_f_s": {
+      "max": 2e-08,
+      "description": "TIM.3: OUT 90 % to 10 % of VDDH into 1.0 nF <= 20 ns at N0 (informational here)"
+    },
+    "soa_violations": {
+      "max": 0,
+      "description": "gate_driver.soa_check on every DUT terminal over the whole transient: SOA.1 VGS, VGD, VBS <= 5.5 V and VDS <= 11.0 V"
+    },
+    "soa_rail_violations": {
+      "max": 0,
+      "description": "SOA.3: no VDDH-domain node above VDDH + 0.20 V nor below -0.20 V"
+    },
+    "q_rise_frac_min": {
+      "min": 0.98,
+      "description": "Minimum pull-up charge / (C_LOAD * VDDH) across all rising edges (2 % tolerance)"
+    },
+    "q_rise_frac_max": {
+      "max": 1.02,
+      "description": "Maximum pull-up charge / (C_LOAD * VDDH) across all rising edges (2 % tolerance)"
+    },
+    "q_fall_frac_min": {
+      "min": 0.98,
+      "description": "Minimum pull-down charge / (C_LOAD * VDDH) across all falling edges (2 % tolerance)"
+    },
+    "q_fall_frac_max": {
+      "max": 1.02,
+      "description": "Maximum pull-down charge / (C_LOAD * VDDH) across all falling edges (2 % tolerance)"
+    }
+  },
+  "evidence": {
+    "record_kind": "corner-matrix",
+    "extra": {
+      "DUT": "subckt output_stage_nc3 in this fragment: design/output_stage with its cross-coupled NOR/NAND gating replaced by two inverters of ACT",
+      "Stimulus": "IN 100 kHz, 50 % duty, 1 ns edges; EN at VDDH; OUT loaded with an ideal 1.0 nF (DRV.1); the same edge train as sim/output_stage",
+      "Dead time": "DT.1 read at 50 % of VDDH on the pull-down (GN) and pull-up (GP) gate drives by harness.output_stage.gate_dead_time",
+      "Shoot-through": "ST.1 per edge by gate_driver.shoot_through_charge on the output devices' drain currents",
+      "SOA limits": "sky130_fd_pr__*_g5v0d10v5: VGS, VGD, VBS 5.5 V, VDS 11.0 V (SOA.1); every DUT node within VDDH +/- 0.20 V (SOA.3)"
+    },
+    "notes": [
+      "Known-bad control: a record with status FAIL on t_dt_min_s, gate_overlap_count or q_st_*_c is the expected outcome. A PASS would mean the control is broken.",
+      "Every measure entry is the literal 0: the derived values are computed by sim/harness/output_stage.py from the wrdata traces the retained deck exports after its analysis.",
+      "Simulation options: method=gear. With ngspice's default trapezoidal integration the small internal nodes ring numerically at the fast gate-drive edges; gear gives the same timing without the ringing."
+    ]
+  }
+}

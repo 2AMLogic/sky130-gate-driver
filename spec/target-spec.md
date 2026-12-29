@@ -130,6 +130,18 @@ SOA.1 holds at DC by construction: `VDDH,max` equals the 5.5 V gate limit, so
 the output stage's gate terminals have no margin at the HH point and any
 overshoot there is outside model validity. That is why SOA.3 is its own row.
 
+**SOA.3 test condition during power-down.** Apply SOA.3 to every
+`VDDH`-domain node throughout the falling `VDDH` ramp, through its endpoint,
+including samples below 2.0 V. At every sample, −0.20 V ≤ `Vnode` ≤
+`VDDH`(t) + 0.20 V, where `VDDH`(t) is that sample's own rail. The fall of
+the §5 ramp and of the dead-start variant (UVL.8) are both graded, and an
+out-of-bound sample anywhere on it is a miss. The numerical bounds and
+SOA.1's terminal checks are unchanged. Why the whole fall is graded, and the
+separately bounded power-down condition that stays open as a later,
+evidence-backed change, are in
+[`decision-records/DR-0002-soa3-power-down.md`](decision-records/DR-0002-soa3-power-down.md)
+(DR-0002).
+
 ## 4. Target table
 
 | ID | Parameter | Target | Stretch | Definition and condition |
