@@ -1,4 +1,4 @@
-"""Component-specific regressions. All waves and model files are synthetic."""
+"""Hermetic regressions for the level-shifter benches and extraction."""
 
 import contextlib
 import hashlib
@@ -91,6 +91,22 @@ class ComponentTests(unittest.TestCase):
         writes = [line for line in deck.analyses if line.startswith("wrdata")]
         self.assertTrue(writes)
         self.assertTrue(all("v(vddh)" in line.split() for line in writes))
+
+    def test_each_bench_initializes_vhi_for_every_level_shifter_instance(self):
+        dut = ls.DUT_PATH.read_text()
+        for slug, rail in ((ls.LOGIC, "{vdd_val}"), (ls.FAILSAFE, "{ls_target}")):
+            with self.subTest(bench=slug):
+                tb = ls.load(ls.SIM_DIR / slug)
+                instances = {
+                    device.name.split(".", 1)[0]
+                    for _, devices in ls.instances(tb, dut)
+                    for device, _ in devices
+                }
+                guesses = []
+                for line in tb.captured_netlist().decode().lower().splitlines():
+                    if line.lstrip().startswith(".nodeset "):
+                        guesses.extend(word for word in line.split()[1:] if ".vhi)=" in word)
+                self.assertCountEqual(guesses, [f"v({instance}.vhi)={rail}" for instance in instances])
 
     def test_disposable_and_written_runs_grade_the_same_failed_limit(self):
         def simulated(tb, pdk, point, work, *, num_threads, log_dir, extra_subckts):

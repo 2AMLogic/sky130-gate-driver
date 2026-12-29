@@ -18,24 +18,28 @@ Instantiate `Xls IN VDDH VDDL GND OUT OUTB level_shifter`. The substrate and all
 | Cstart | cap_mim_m3_1 | 12 / 12 | Couples a fast rising VDDH onto OUTB to keep Po off during power-up. |
 | Cmid / Clat | cap_mim_m3_1 | 8 / 8 and 12 / 12 | Shunt gate feedthrough at MID and LATB. |
 
-All MOSFETs use the 5 V device family. The latch has no static path through its pull-down stacks; the remaining VDDH current is the bleed and the two weak latch resistors. Every signal node has a DC path. Integration still requires the separate VDDH UVLO and output-stage clamp.
+All MOSFETs use the 5 V device family. The VDDL-domain inverter departs from the 1.8 V device selection in spec §3.2 because the independently driven IN can reach 1.98 V with VDDL at zero. That exceeds the SOA.2 bound of 1.95 V for an independent input, so the inverter uses thick-oxide devices and is graded under SOA.1. The latch has no static path through its pull-down stacks. The remaining VDDH current is the bleed and the two weak latch resistors. Every signal node has a DC path. Integration still requires the separate VDDH UVLO and output-stage clamp.
 
 The [component guide](../sim/level_shifter/README.md) documents the load, waveforms, extraction and evidence layout. To reproduce the SPICE view, netlist the schematic with the sky130A xschemrc, SPICE output and `top_is_subckt=1`. The committed netlist omits the machine-specific first `sch_path` comment.
 
 ## Evidence status for the current netlist
 
-For the committed DUT (`dut_sha256` `5445df06…`) the fail-safe P45 passes. The powered P45 is still pending.
+For the committed DUT (`dut_sha256` `5445df06…`) the fail-safe P45 passes. The full powered rerun with the revised bench is tracked in [#42](https://github.com/2AMLogic/sky130-gate-driver/issues/42) as part of issue #4.
 
-- The earlier [powered P45 run](../sim/level_shifter/records/20261228-060120-220643d.md) completed 44 of 45 points and recorded an error. At `sf`, 125 °C, 5.00 V, the solver put `VHI` at 71.33 V and `OUT` never switched. The [single-point replay](../sim/level_shifter/records/20261228-071703-417ee6e.md) uses bench `.nodeset` initial guesses and passes with `VHI` at 4.959 V and zero SOA or rail violations. The powered P45 rerun is outstanding.
+- The earlier [powered P45 run](../sim/level_shifter/records/20261228-060120-220643d.md) completed 44 of 45 points and recorded an error. At `sf`, 125 °C, 5.00 V, the solver put `VHI` at 71.33 V and `OUT` never switched. The [single-point replay](../sim/level_shifter/records/20261228-071703-417ee6e.md) uses bench `.nodeset` initial guesses and passes with `VHI` at 4.959 V and zero SOA or rail violations.
 - [Powered N0](../sim/level_shifter/records/20261228-071558-417ee6e.md) and both [cross-supply pairs](../sim/level_shifter/records/20261228-071605-417ee6e.md) pass with the revised bench.
 - FS.1 and FS.2 pass at all 45 PVT points, run as five process shards: [`tt`](../sim/level_shifter_failsafe/records/20261228-064218-9a50c1a.md), [`ss`](../sim/level_shifter_failsafe/records/20261228-065039-9a50c1a.md), [`ff`](../sim/level_shifter_failsafe/records/20261228-065245-9a50c1a.md), [`sf`](../sim/level_shifter_failsafe/records/20261228-070349-9a50c1a.md), [`fs`](../sim/level_shifter_failsafe/records/20261228-070433-9a50c1a.md). With `VDDL` at zero, `OUT` peaks at 32.0 mV (1 ns step, `fs`, 125 °C, 5.50 V) against the 0.20 V limit. Peak input current is 2.02 µA (`sf`, 125 °C, 5.50 V) against 10 µA. All points report zero SOA or rail violations and zero floating-node warnings.
 - The NC-1 negative control (both pull-down paths opened, at N0) trips all four FS.1 checks.
 
 ## Interface measurements
 
-The load is 100 fF to GND on each output. The P45 column covers the 44 points that completed in the earlier matrix. The replay at `sf`, 125 °C, 5.00 V measured 6.76 ns rising delay, 9.21 ns falling delay and 2.45 ns skew.
+For simulations, set a top-level ngspice `.nodeset` on `v(<instance>.vhi)` for every level shifter, with the full hierarchical instance path and its VDDH value for the DC solve. For example, use `.nodeset v(xls.vhi)=5` for `Xls` at 5.00 V. Use the final VDDH value for the settled operating point after a supply ramp. The `res_xhigh_po` feed on the high-impedance VHI rail can lead ngspice to a spurious DC root, as the earlier powered run showed. The nodeset supplies an initial guess for the solver and leaves VHI free to settle and move during the transient.
 
-| Quantity | N0 | Earlier P45, 44 completed points | Cross pairs min … max |
+The integrated input path owns the IN.2 hysteresis target. Verify the rising and falling IN trip points in the integrated bench (#7).
+
+The load is 100 fF to GND on each output. The ranges under **Partial powered P45** cover the 44 completed points from the earlier bench. With the revised bench, the single-point replay at `sf`, 125 °C, 5.00 V measured 6.76 ns rising delay, 9.21 ns falling delay and 2.45 ns skew.
+
+| Quantity | N0 | Partial powered P45, 44/45 | Cross pairs min … max |
 |---|---|---|---|
 | OUT delay (50 %), rising | 6.84 ns | 5.72 … 9.27 ns | 5.73 … 8.70 ns |
 | OUT delay (50 %), falling | 9.14 ns | 6.60 … 12.52 ns | 9.09 … 10.00 ns |
@@ -59,4 +63,4 @@ The 10–90 % edge times use VDDH as the reference (as TIM.2 does), while OUT se
 
 ## Static current
 
-The cell draws **8.65–10.60 µA** from VDDH (44 completed points), against the 80 µA that spec row IQ.1 allows the whole block (40 µA target at N0). No per-cell budget has been allocated. The bench limits the cell to 20 µA to catch drift; that limit is not a budget allocation.
+The 44 completed points of the earlier powered P45 draw **8.65–10.60 µA** from VDDH. Spec row IQ.1 targets 80 µA for the whole block (40 µA at N0). The bench applies a 20 µA per-cell regression guard.
