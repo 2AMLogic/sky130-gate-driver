@@ -19,6 +19,10 @@ RECORDS = {
     "output_stage_forced": "20261226-095524-b3d754a",
 }
 
+# Rule used to write #27, independent of later changes to the live bench grader.
+P45_SOA1_LIMITS = {"gs": 5.5, "gd": 5.5, "bs": 5.5, "ds": 11.0}
+P45_SOA1_EVIDENCE = "- **SOA limits**: sky130_fd_pr__*_g5v0d10v5: VGS, VGD, VBS 5.5 V, VDS 11.0 V (SOA.1)"
+
 # Exploratory DUT delta. D and S on ACT, gate on GNB, body on GND.
 MCFF = ("MCFF", "GNB", "ACT", "ACT", "GND")
 MCFF_CARD = (
@@ -27,20 +31,22 @@ MCFF_CARD = (
 )
 
 
-def peak_reading(bench, times, traces, extra=()):
-    """Identify the worst differential on the 5.5 V terminals of the #27 rule.
-    Also report the independent VDS maximum (11 V rating) over all devices.
+def soa1_readout(bench, times, traces, extra=()):
+    """Return the #27 SOA.1 count and peak details from one stress extraction.
+
+    The details report the worst 5.5 V pair and the independent VDS maximum.
     """
     traces[ost.GND] = [0.0] * len(times)
     devices = [d for instance in ost.INSTANCES[bench] for d in ost.devices(bench, instance, extra)]
     stresses = gd.terminal_stresses(times, traces, devices)
+    count = sum(s.v_peak > P45_SOA1_LIMITS[s.terminal] for s in stresses)
     peak = max((s for s in stresses if s.terminal != "ds"), key=lambda s: s.v_peak)
     device = next(d for d in devices if d.name == peak.device)
     a, b = next((a, b) for label, a, b in device.terminal_pairs() if label == peak.terminal)
     i = times.index(peak.t_peak)
     supply = traces["vddh"][i]
     excursion_node = max((a, b), key=lambda n: max(traces[n][i] - supply, -traces[n][i]))
-    return {
+    return count, {
         "peak_5v5_v": peak.v_peak, "device": peak.device, "terminal": peak.terminal,
         "time_s": peak.t_peak, "excursion_node": excursion_node,
         "node_a": a, "node_a_v": traces[a][i],
@@ -75,12 +81,13 @@ def probe(bench, work, feedforward):
     times, traces = ost.read_wrdata(trace, expected_sha256=digest)
     measured = ost.evaluate_traces(bench, times, traces, point.vdd, extra)
     misses = int(measured["soa_violations"])
+    _, peak = soa1_readout(bench, times, traces, extra)
     print(json.dumps({
         "soa1": "miss" if misses else "pass",
         "bench": bench, "point": point.corner_id, "variant": "MCFF" if extra else "reference",
         "ngspice": pre[0], "pdk": pdk.version, "dut_sha256": hashlib.sha256(dut).hexdigest(),
         "trace_sha256": digest,
-        "measurements": measured, "peak": peak_reading(bench, times, traces, extra),
+        "measurements": measured, "peak": peak,
     }, indent=2))
     return int(misses != 0)
 
@@ -111,10 +118,14 @@ def collect(bench, out, destination, source_record=None):
     source_record = source_record or ost.SIM_DIR / bench / "records" / f"{RECORDS[bench]}.md"
     source = source_record.stem
     record = source_record.read_text()
-    if f"**Experiment**: {bench}" not in record.splitlines():
+    lines = record.splitlines()
+    if f"**Experiment**: {bench}" not in lines:
         raise ValueError(f"{source}: expected a {bench} record")
-    if f"- **DUT sha256**: {ost.read_dut()[1]}" not in record.splitlines():
+    if f"- **DUT sha256**: {ost.read_dut()[1]}" not in lines:
         raise ValueError(f"{source}: use the recorded DUT and its terminal mapping for this readout")
+    soa_rules = [line.partition(";")[0] for line in lines if line.startswith("- **SOA limits**:")]
+    if soa_rules != [P45_SOA1_EVIDENCE]:
+        raise ValueError(f"{source}: expected the P45 magnitude-based SOA.1 rule in the SOA limits evidence")
     rows = []
     for point in high_line_points():
         pattern = rf"^- `{re.escape(point)}` ok: .*?\bsoa_violations=(\d+)(?=\s).*?\[trace sha256 ([a-f0-9]{{64}})\]$"
@@ -122,12 +133,15 @@ def collect(bench, out, destination, source_record=None):
         if len(matches) != 1:
             raise ValueError(f"{source}: expected one measured count and trace digest for {point}")
         count_text, digest = matches[0]
-        count = int(count_text)
+        recorded_count = int(count_text)
         trace = out / point / ost.TRACE
         times, traces = ost.read_wrdata(trace, expected_sha256=digest)
+        count, peak = soa1_readout(bench, times, traces)
+        if count != recorded_count:
+            raise ValueError(f"{source}: {point}: SOA.1 count differs (recorded {recorded_count}, measured {count})")
         rows.append({
             "record": source, "point": point, "soa1": "miss" if count else "pass", "soa1_readings": count,
-            **peak_reading(bench, times, traces), "trace_sha256": digest,
+            **peak, "trace_sha256": digest,
         })
     with destination.open("x", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=rows[0], lineterminator="\n")
@@ -149,7 +163,7 @@ def main():
     collect_cmd.add_argument("bench", choices=RECORDS)
     collect_cmd.add_argument("out", type=Path, help="fleet output directory containing the unit directories")
     collect_cmd.add_argument("destination", type=Path, help="new evidence CSV")
-    collect_cmd.add_argument("--source-record", type=Path, help="use a newly collected P45 record for this DUT")
+    collect_cmd.add_argument("--source-record", type=Path, help="use a P45 record for this DUT with the #27 SOA.1 rule")
     args = parser.parse_args()
     try:
         if args.command == "probe":

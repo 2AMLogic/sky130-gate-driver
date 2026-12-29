@@ -34,46 +34,80 @@ class HighLineTest(unittest.TestCase):
         # VDS reaches 7 V. The device exceeds a 5.5 V bound only on VGD.
         traces = {"vddh": [5.5, 5.5], "g": [3, 0.05], "d": [7, 5.7], "s": [0, 0.1], "b": [0, 0]}
         with patch.object(hl.ost, "devices", return_value=[dev]), patch.dict(hl.ost.INSTANCES, {"bench": {"x": {}}}):
-            peak = hl.peak_reading("bench", [0., 1.], traces)
+            count, peak = hl.soa1_readout("bench", [0., 1.], traces)
+        self.assertEqual(count, 1)
         self.assertAlmostEqual(peak["peak_5v5_v"], 5.65)
         self.assertEqual((peak["device"], peak["terminal"], peak["time_s"]), ("x.m", "gd", 1.))
         self.assertEqual((peak["node_a"], peak["node_b"], peak["node_b_v"]), ("g", "d", 5.7))
         self.assertEqual(peak["excursion_node"], "d")
         self.assertEqual(peak["max_abs_vds_v"], 7.)
 
-    def test_collection_verifies_each_trace_before_creating_the_table(self):
-        bench = "output_stage_forced"
+    def _collection_fixture(self, root, bench, *, incorrect_point=None, soa_limits=None):
         points = hl.high_line_points()
         names = hl.ost.node_names(bench)
         header = "time " + " ".join(f"v({n})" for n in names)
         body = " " + " ".join("5.6" if n == "xf0.gnb" else "0" for n in names)
         waveform = f"{header}\n0{body}\n1{body}\n".encode()
         digest = hashlib.sha256(waveform).hexdigest()
-        with tempfile.TemporaryDirectory() as tmp, patch.object(hl.ost, "SIM_DIR", Path(tmp)):
-            root = Path(tmp)
-            record = root / bench / "records" / f"{hl.RECORDS[bench]}.md"
-            record.parent.mkdir(parents=True)
-            record.write_text(
-                f"**Experiment**: {bench}\n- **DUT sha256**: {hl.ost.read_dut()[1]}\n"
-                + "".join(f"- `{p}` ok: soa_violations=6 [trace sha256 {digest}]\n" for p in points)
+        record = root / "source.md"
+        if soa_limits is None:
+            archived = hl.ost.SIM_DIR / bench / "records" / f"{hl.RECORDS[bench]}.md"
+            soa_limits = next(line for line in archived.read_text().splitlines() if line.startswith("- **SOA limits**:"))
+        record.write_text(
+            f"**Experiment**: {bench}\n- **DUT sha256**: {hl.ost.read_dut()[1]}\n{soa_limits}\n"
+            + "".join(
+                f"- `{point}` ok: soa_violations={0 if point == incorrect_point else 6} [trace sha256 {digest}]\n"
+                for point in points
             )
-            for point in points:
-                trace = root / point / hl.ost.TRACE
-                trace.parent.mkdir(parents=True)
-                trace.write_bytes(waveform)
+        )
+        for point in points:
+            trace = root / point / hl.ost.TRACE
+            trace.parent.mkdir(parents=True)
+            trace.write_bytes(waveform)
+        return record
+
+    def test_collection_verifies_each_trace_before_creating_the_table(self):
+        bench = "output_stage_forced"
+        points = hl.high_line_points()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            record = self._collection_fixture(root, bench)
+            trace = root / points[-1] / hl.ost.TRACE
+            waveform = trace.read_bytes()
             table = root / "record.csv"
             trace.write_bytes(waveform + b"\n")
             with self.assertRaisesRegex(ValueError, "SHA-256 differs"):
-                hl.collect(bench, root, table)
+                hl.collect(bench, root, table, record)
             self.assertFalse(table.exists())
             trace.write_bytes(waveform)
-            hl.collect(bench, root, table)
+            hl.collect(bench, root, table, record)
             with table.open() as f:
                 rows = list(csv.DictReader(f))
             self.assertEqual([r["point"] for r in rows], points)
             self.assertTrue(all(r["soa1"] == "miss" and r["soa1_readings"] == "6" and float(r["peak_5v5_v"]) == 5.6 for r in rows))
             with self.assertRaises(FileExistsError):
-                hl.collect(bench, root, table)
+                hl.collect(bench, root, table, record)
+
+    def test_collection_rejects_a_recorded_pass_with_above_bound_stress(self):
+        bench = "output_stage_forced"
+        point = "tt_27c_5.50v"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            record = self._collection_fixture(root, bench, incorrect_point=point)
+            table = root / "record.csv"
+            with self.assertRaisesRegex(ValueError, rf"{point}: .*recorded 0, measured 6"):
+                hl.collect(bench, root, table, record)
+            self.assertFalse(table.exists())
+
+    def test_collection_rejects_a_different_soa1_rule(self):
+        bench = "output_stage_forced"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            record = self._collection_fixture(root, bench, soa_limits="- **SOA limits**: signed VBS")
+            table = root / "record.csv"
+            with self.assertRaisesRegex(ValueError, "expected the P45 magnitude-based SOA.1 rule"):
+                hl.collect(bench, root, table, record)
+            self.assertFalse(table.exists())
 
 
 if __name__ == "__main__":
