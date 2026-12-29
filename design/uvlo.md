@@ -240,15 +240,16 @@ Records are append-only under `sim/uvlo/records/` and
 `sim/uvlo_deadstart/records/`; each names the library file, its SHA-256,
 the corner sections and the `SOURCES` line. The grid records were run on
 the Spot batch fleet through `klt sim` and carry the job's report beside
-the decks and logs. Both N0 records use the corrected density limits and
-a 1 mV hold-low guard. The P45 columns below come from the original runs,
-which recorded maximum density and used a 25 mV guard. Grid verification
-of the minimum branch density and the tighter guard is pending.
+the decks and logs. The N0 records below use the updated output-stage
+load from `main`, the corrected density limits and a 1 mV hold-low guard.
+The P45 column shows the original runs with the earlier output-stage load,
+maximum density and a 25 mV guard. Both grids still need a run with the
+updated load, both density limits and the 1 mV guard.
 
 | Row | Bound | N0 (tt, 27 C, 5.00 V) | Grid P45 | Record |
 |---|---|---|---|---|
-| UVL.1 `V_UVLO,R` | 3.6 to 4.3 V | 3.9498 V | 3.9087 to 3.9626 V | [N0](../sim/uvlo/records/20261220-180416-300c89e.md), [grid](../sim/uvlo/records/20261220-173630-8e5ae83.md) |
-| UVL.2 `V_HYS` | 150 to 350 mV | 198.5 mV | 197.2 to 198.9 mV | same |
+| UVL.1 `V_UVLO,R` | 3.6 to 4.3 V | 3.9499 V | 3.9087 to 3.9626 V | [N0](../sim/uvlo/records/20261229-050114-cfaa8e2.md), [grid](../sim/uvlo/records/20261220-173630-8e5ae83.md) |
+| UVL.2 `V_HYS` | 150 to 350 mV | 198.6 mV | 197.2 to 198.9 mV | same |
 | UVL.2 `V_UVLO,F` | >= 3.25 V | 3.7513 V | 3.7115 to 3.7644 V | same |
 | UVL.4 no lock-out | `OUT` >= 0.9 `VDDH` at 4.50 V; `V_UVLO,R` < 4.50 V | 4.500 V | 4.500 to 4.501 V; worst `V_UVLO,R` 3.9626 V | same |
 | UVL.5 / UVL.8 / NC-2 hold-low | `OUT` < 0.2 V below the release level | 0.7 mV | <= 2.8 mV | same |
@@ -257,7 +258,7 @@ of the minimum branch density and the tighter guard is pending.
 | SOA.1 | no terminal violation | 0 | 0 | same |
 | SOA.3, supervisor nodes at `VDDH` >= 2.0 V | `VDDH` +/- 0.2 V | 0 | 0 | same |
 | pnp model range (ramp) | absolute VBE <= 5 V, 0.01 to 10 uA/um2 at the operating supply | 0.7674 V, 0.142 to 3.408 uA/um2 | peak 0.8762 V, maximum 4.370 uA/um2 | same |
-| UVL.8 dead start | `OUT` < 0.2 V until release | 0.0 mV | see the dead-start record | [N0](../sim/uvlo_deadstart/records/20261220-180416-300c89e.md) |
+| UVL.8 dead start | `OUT` < 0.2 V until release | 3.49 nV | see the dead-start record | [N0](../sim/uvlo_deadstart/records/20261229-050235-9aad5e8.md) |
 
 The cold corners (ss, sf at -40 C) release at 3.909 to 3.922 V, 0.58 V
 under the 4.50 V low line; the hot corners at 3.953 to 3.963 V, 0.34 V
@@ -277,8 +278,10 @@ under 0.4 mV with the original 25 mV guard. [Dead-start grid record](../sim/uvlo
 - **SOA.3 below 2 V.** At ss, -40 C, the worst UVLO node exceeds the
   provisional rail bounds by 0.404 V on the ramp and 0.440 V on the
   dead start. The bench reports this as `soa_rail_tail_excursion_v`
-  and counts violations separately at and above 2.0 V. The scope of
-  SOA.3 during power-down is open. [Spec decision #17](https://github.com/2AMLogic/sky130-gate-driver/issues/17)
+  and counts violations separately at and above 2.0 V. The proposed
+  [DR-0002](../spec/decision-records/DR-0002-soa3-power-down.md) classifies
+  both excursions as SOA.3 misses and assigns full-fall grading to the
+  integrated driver in #7.
 - **The load's midpoints.** The output stage's gate-stack midpoints (`GPM`,
   `G1M`) kick below ground at the `EN` edges: 0.30 V beyond the bound at
   ss, -40 C on the ramp, 0.42 V at fs, -40 C on the dead start. That is
