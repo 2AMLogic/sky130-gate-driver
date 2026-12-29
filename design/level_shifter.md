@@ -20,7 +20,14 @@ Instantiate `Xls IN VDDH VDDL GND OUT OUTB level_shifter`. The substrate and all
 
 All MOSFETs use the 5 V device family. The VDDL-domain inverter departs from the 1.8 V device selection in spec §3.2 because the independently driven IN can reach 1.98 V with VDDL at zero. That exceeds the SOA.2 bound of 1.95 V for an independent input, so the inverter uses thick-oxide devices and is graded under SOA.1. The latch has no static path through its pull-down stacks. The remaining VDDH current is the bleed and the two weak latch resistors. Every signal node has a DC path. Integration still requires the separate VDDH UVLO and output-stage clamp, and must address the [power-down miss](#power-down-soa3-miss-on-the-fast-vddh-fall) below.
 
-The [component guide](../sim/level_shifter/README.md) documents the load, waveforms, extraction and evidence layout. To reproduce the SPICE view, netlist the schematic with the sky130A xschemrc, SPICE output and `top_is_subckt=1`. The committed netlist omits the machine-specific first `sch_path` comment.
+The [component guide](../sim/level_shifter/README.md) documents the load, waveforms, extraction and evidence layout. `level_shifter.sch` is the xschem source and `level_shifter.spice` is its unmodified `klt netlist` export. The two are checked against each other, never edited apart:
+
+```
+klt netlist design/level_shifter.sch -o design/level_shifter.spice --block \
+    --pdk sky130A --rcfile design/xschemrc --relative-paths --canonical-wrap
+klt netlist design/level_shifter.sch -o design/level_shifter.spice --check --block \
+    --pdk sky130A --rcfile design/xschemrc --relative-paths --canonical-wrap   # match
+```
 
 ## Evidence status for the current netlist
 

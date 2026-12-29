@@ -1,4 +1,5 @@
 ** klt-netlist-inputs: {"pdk_variant": "sky130A", "rcfile": "xschemrc", "xschem_version": "3.4.7"}
+** sch_path: design/level_shifter.sch
 .subckt level_shifter IN VDDH VDDL GND OUT OUTB
 *.ipin IN
 *.iopin VDDH
