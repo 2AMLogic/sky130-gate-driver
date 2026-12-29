@@ -245,6 +245,9 @@ load from `main`, the corrected density limits and a 1 mV hold-low guard.
 The P45 column shows the original runs with the earlier output-stage load,
 maximum density and a 25 mV guard. Both grids still need a run with the
 updated load, both density limits and the 1 mV guard.
+The P45 column is therefore not evidence for this revision. A rerun on
+2026-12-29 was refused by the batch fleet for lack of capacity
+(`batch_no_capacity`), so no job launched.
 
 | Row | Bound | N0 (tt, 27 C, 5.00 V) | Grid P45 | Record |
 |---|---|---|---|---|
@@ -289,6 +292,8 @@ under 0.4 mV with the original 25 mV guard. [Dead-start grid record](../sim/uvlo
   reports it (`load_soa_rail_violations`, `load_soa_rail_worst_excursion_v`)
   and does not check it. `CEN` keeps the `EN` edge at about 2 ns; a
   0.4 ns edge made the kick 0.38 V at tt.
+  With the updated load, the ramp's N0 point reads no load excursion
+  (0.252 V before the load change); the corners have not been rerun.
 - **SOA.1 at 5.5 V has no margin.** The ramp ends at 5.5 V, where `OUT`
   sits on the rail: a 38 nV round-off on `OUT` reads as a violation. The
   dead-start ramp therefore peaks and turns without a hold, as the main
