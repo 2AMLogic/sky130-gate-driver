@@ -6,6 +6,7 @@ Run from the repository root with ngspice 47 or later and the sky130A installati
 sim/level_shifter/run.sh level_shifter --nominal
 sim/level_shifter/run.sh level_shifter_failsafe --nominal
 sim/level_shifter/run.sh level_shifter_failsafe --negative-control
+sim/level_shifter/run.sh level_shifter_powerdown
 ```
 
 The third command removes both output pull-down paths in a copy of the DUT. Its record should fail FS.1. Add `--no-write` to grade a disposable run. Both modes return a nonzero exit code for a simulation, extraction, or limit failure.
@@ -17,6 +18,10 @@ The powered bench checks the driven DUT and a separately supplied DUT with an op
 The fail-safe bench uses three copies with VDDL grounded. One input toggles at 100 kHz, one floats, and one remains at 1.98 V. Each copy sees the 1 ns step and the 1 µs, 1 ms and 10 ms ramps. A 50 ps maximum step resolves the fast supply edge. A separate 12 µs transient covers a full input cycle on the same stepped supply. FS.1 takes the largest peak among the three copies. FS.2 takes the largest absolute branch current at the 1.98 V input. After each transient the deck solves a DC operating point with the supply at its final value and prints the terminal nodes in the raw log. The SOA checks include these operating points.
 
 A written run stores an append-only Markdown record in the experiment's `records/` directory. Under `corners/<record-id>/`, each point has a composed deck, simulator log and JSON measurements. The deck inlines the simulated DUT. The record names the library and its hash, section, SOURCES revision, seed applicability and DUT hash.
+
+The power-down bench runs at one point, `tt` and 27 °C. VDDH rises and falls between 0 and 5.5 V at 1 V/µs with VDDL at 1.8 V. One copy holds IN high and one holds it low. SOA.3 is graded on each VDDH-domain node at every sample from the peak through the zero endpoint. The bench currently fails on `LATB` (see the [interface notes](../../design/level_shifter.md#power-down-soa3-miss-on-the-fast-vddh-fall)).
+
+The rail check in all three benches covers the VDDH-domain nodes. The VDDL inverter output `INB` is excluded from it and keeps its terminal checks.
 
 ## Batch matrix
 

@@ -18,7 +18,7 @@ Instantiate `Xls IN VDDH VDDL GND OUT OUTB level_shifter`. The substrate and all
 | Cstart | cap_mim_m3_1 | 12 / 12 | Couples a fast rising VDDH onto OUTB to keep Po off during power-up. |
 | Cmid / Clat | cap_mim_m3_1 | 8 / 8 and 12 / 12 | Shunt gate feedthrough at MID and LATB. |
 
-All MOSFETs use the 5 V device family. The VDDL-domain inverter departs from the 1.8 V device selection in spec §3.2 because the independently driven IN can reach 1.98 V with VDDL at zero. That exceeds the SOA.2 bound of 1.95 V for an independent input, so the inverter uses thick-oxide devices and is graded under SOA.1. The latch has no static path through its pull-down stacks. The remaining VDDH current is the bleed and the two weak latch resistors. Every signal node has a DC path. Integration still requires the separate VDDH UVLO and output-stage clamp.
+All MOSFETs use the 5 V device family. The VDDL-domain inverter departs from the 1.8 V device selection in spec §3.2 because the independently driven IN can reach 1.98 V with VDDL at zero. That exceeds the SOA.2 bound of 1.95 V for an independent input, so the inverter uses thick-oxide devices and is graded under SOA.1. The latch has no static path through its pull-down stacks. The remaining VDDH current is the bleed and the two weak latch resistors. Every signal node has a DC path. Integration still requires the separate VDDH UVLO and output-stage clamp, and must address the [power-down miss](#power-down-soa3-miss-on-the-fast-vddh-fall) below.
 
 The [component guide](../sim/level_shifter/README.md) documents the load, waveforms, extraction and evidence layout. To reproduce the SPICE view, netlist the schematic with the sky130A xschemrc, SPICE output and `top_is_subckt=1`. The committed netlist omits the machine-specific first `sch_path` comment.
 
@@ -30,6 +30,20 @@ For the committed DUT (`dut_sha256` `5445df06…`) the fail-safe P45 passes. The
 - [Powered N0](../sim/level_shifter/records/20261228-071558-417ee6e.md) and both [cross-supply pairs](../sim/level_shifter/records/20261228-071605-417ee6e.md) pass with the revised bench.
 - FS.1 and FS.2 pass at all 45 PVT points, run as five process shards: [`tt`](../sim/level_shifter_failsafe/records/20261228-064218-9a50c1a.md), [`ss`](../sim/level_shifter_failsafe/records/20261228-065039-9a50c1a.md), [`ff`](../sim/level_shifter_failsafe/records/20261228-065245-9a50c1a.md), [`sf`](../sim/level_shifter_failsafe/records/20261228-070349-9a50c1a.md), [`fs`](../sim/level_shifter_failsafe/records/20261228-070433-9a50c1a.md). With `VDDL` at zero, `OUT` peaks at 32.0 mV (1 ns step, `fs`, 125 °C, 5.50 V) against the 0.20 V limit. Peak input current is 2.02 µA (`sf`, 125 °C, 5.50 V) against 10 µA. All points report zero SOA or rail violations and zero floating-node warnings.
 - The [NC-1 negative control](../sim/level_shifter_failsafe/records/20261229-080005-42a77e9.md) (both pull-down paths opened, at N0) trips all four FS.1 checks on the revised bench. Its record reads `fail` by design and names the mutated netlist (`dut_sha256` `568dae0b…`).
+
+## Power-down: SOA.3 miss on the fast VDDH fall
+
+**This cell does not meet SOA.3 on a 1 V/µs VDDH fall.** With IN high and VDDL at 1.8 V, `LATB` is still 0.372 V above ground when VDDH reaches zero. SOA.3 allows VDDH(t) + 0.20 V, so the miss is 0.172 V. The [power-down record](../sim/level_shifter_powerdown/records/20261229-082355-f0f98eb.md) reads `fail` for this reason. It covers one point (`tt`, 27 °C, 0 → 5.5 → 0 V, 100 fF per output) on the DUT with `dut_sha256` `5445df06…`, and grades every sample of the fall through its endpoint.
+
+| Node | Largest V − VDDH(t) on the fall, over both input states | Margin to +0.20 V |
+|---|---:|---:|
+| `LATB` | 0.372 V | −0.172 V (miss) |
+| `MID` | 0.099 V | 0.101 V |
+| `OUTB` | 0.099 V | 0.101 V |
+| `VHI` | 0.001 V | 0.199 V |
+| `OUT` | −0.001 V | 0.201 V |
+
+The likely cause, not yet isolated by a separate experiment, is that Pinb turns off as VHI falls, leaving the charge on Clat to drain only through the weak Rlat. The fix is not part of this cell revision. It is carried into the mitigation assessment of the integrated block (#7). The spec bound is unchanged. PVT coverage of the fall is not measured.
 
 ## Interface measurements
 
