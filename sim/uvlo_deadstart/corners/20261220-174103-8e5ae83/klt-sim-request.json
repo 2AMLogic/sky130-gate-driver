@@ -1,0 +1,375 @@
+{
+ "backend": "batch",
+ "models": {
+  "pdk": "sky130A"
+ },
+ "decks": [
+  {
+   "id": "tt_-40c_4.50v",
+   "deck": "decks/tt_-40c_4.50v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "tt_-40c_5.00v",
+   "deck": "decks/tt_-40c_5.00v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "tt_-40c_5.50v",
+   "deck": "decks/tt_-40c_5.50v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "tt_27c_4.50v",
+   "deck": "decks/tt_27c_4.50v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "tt_27c_5.00v",
+   "deck": "decks/tt_27c_5.00v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "tt_27c_5.50v",
+   "deck": "decks/tt_27c_5.50v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "tt_125c_4.50v",
+   "deck": "decks/tt_125c_4.50v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "tt_125c_5.00v",
+   "deck": "decks/tt_125c_5.00v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "tt_125c_5.50v",
+   "deck": "decks/tt_125c_5.50v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "ff_-40c_4.50v",
+   "deck": "decks/ff_-40c_4.50v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "ff_-40c_5.00v",
+   "deck": "decks/ff_-40c_5.00v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "ff_-40c_5.50v",
+   "deck": "decks/ff_-40c_5.50v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "ff_27c_4.50v",
+   "deck": "decks/ff_27c_4.50v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "ff_27c_5.00v",
+   "deck": "decks/ff_27c_5.00v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "ff_27c_5.50v",
+   "deck": "decks/ff_27c_5.50v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "ff_125c_4.50v",
+   "deck": "decks/ff_125c_4.50v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "ff_125c_5.00v",
+   "deck": "decks/ff_125c_5.00v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "ff_125c_5.50v",
+   "deck": "decks/ff_125c_5.50v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "ss_-40c_4.50v",
+   "deck": "decks/ss_-40c_4.50v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "ss_-40c_5.00v",
+   "deck": "decks/ss_-40c_5.00v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "ss_-40c_5.50v",
+   "deck": "decks/ss_-40c_5.50v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "ss_27c_4.50v",
+   "deck": "decks/ss_27c_4.50v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "ss_27c_5.00v",
+   "deck": "decks/ss_27c_5.00v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "ss_27c_5.50v",
+   "deck": "decks/ss_27c_5.50v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "ss_125c_4.50v",
+   "deck": "decks/ss_125c_4.50v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "ss_125c_5.00v",
+   "deck": "decks/ss_125c_5.00v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "ss_125c_5.50v",
+   "deck": "decks/ss_125c_5.50v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "fs_-40c_4.50v",
+   "deck": "decks/fs_-40c_4.50v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "fs_-40c_5.00v",
+   "deck": "decks/fs_-40c_5.00v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "fs_-40c_5.50v",
+   "deck": "decks/fs_-40c_5.50v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "fs_27c_4.50v",
+   "deck": "decks/fs_27c_4.50v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "fs_27c_5.00v",
+   "deck": "decks/fs_27c_5.00v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "fs_27c_5.50v",
+   "deck": "decks/fs_27c_5.50v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "fs_125c_4.50v",
+   "deck": "decks/fs_125c_4.50v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "fs_125c_5.00v",
+   "deck": "decks/fs_125c_5.00v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "fs_125c_5.50v",
+   "deck": "decks/fs_125c_5.50v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "sf_-40c_4.50v",
+   "deck": "decks/sf_-40c_4.50v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "sf_-40c_5.00v",
+   "deck": "decks/sf_-40c_5.00v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "sf_-40c_5.50v",
+   "deck": "decks/sf_-40c_5.50v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "sf_27c_4.50v",
+   "deck": "decks/sf_27c_4.50v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "sf_27c_5.00v",
+   "deck": "decks/sf_27c_5.00v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "sf_27c_5.50v",
+   "deck": "decks/sf_27c_5.50v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "sf_125c_4.50v",
+   "deck": "decks/sf_125c_4.50v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "sf_125c_5.00v",
+   "deck": "decks/sf_125c_5.00v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  },
+  {
+   "id": "sf_125c_5.50v",
+   "deck": "decks/sf_125c_5.50v.spice",
+   "outputs": [
+    "traces/0.dat"
+   ],
+   "timeout_s": 900
+  }
+ ],
+ "options": {
+  "require_pdk_match": true,
+  "threads_per_worker": 1
+ },
+ "batch": {
+  "capacity_wait_s": 600
+ }
+}

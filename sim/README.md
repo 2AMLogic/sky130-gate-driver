@@ -22,6 +22,8 @@ analytically known answers.
 | `level_shifter/`, `level_shifter_failsafe/` | the level-shifter benches and their append-only `records/` (`level_shifter/README.md`). |
 | `output_stage/`, `output_stage_forced/`, `output_stage_nc3/` | the output-stage benches (manifest, fragment) and their append-only `records/`: single-point records and, each, one 45-point record of the full-duration bench; `design/output_stage.md` reads them. |
 | `output_stage_sweep/` | the `GNB` sizing sweep (issue #26): `sweep.py` renders decks for a grid of design points and tabulates the fleet's traces through the same extractors; `results/` holds the committed tables and `klt sim` reports; `README.md` is the result. Exploratory comparisons, not records. |
+| `harness/uvlo.py` | UVLO-supervisor component bench driver (issue #5). Inlines the UVLO DUT with the output stage as its load and derives thresholds, hold-low, low-line, quiescent-current, PNP validity and SOA measurements from exported traces. Runs one point locally (`run`) or the grid on the batch fleet (`grid`). |
+| `uvlo/`, `uvlo_deadstart/` | The UVLO ramp and dead-start (UVL.8) benches, with manifests, fragments and append-only `records/`. Each grid evidence bundle includes the fleet report, decks and logs. See `design/uvlo.md`. |
 
 ## Running the hermetic checks
 
@@ -52,8 +54,8 @@ to check the N0 point (tt, 27 °C, 5.00 V). To record the same run, replace
 Submit multi-point grids with `klt sim --wait-for-capacity 600`. Both local
 modes evaluate the manifest limits and exit with status 1 for a failed check.
 
-To record a bench over all 45 points, render its decks, submit them to the
-batch fleet and collect the run into one append-only record. The decks are
+To record an output-stage bench over all 45 points, render its decks, submit
+them to the batch fleet and collect the run into one append-only record. The decks are
 the full-duration bench, unchanged, so a grid point reads as the single-point
 record of the same netlist; the derived rows come back from the traces the
 fleet returns, through the same `evaluate`:
@@ -72,6 +74,13 @@ Every requested point gets a result; a unit that did not run, did not pass or
 did not export its trace is a failed point in an error record, never dropped.
 The record grades every point against the every-point column of the spec and
 N0 against the N0 column; the manifests themselves carry the N0 column only.
+
+For the UVLO benches, `python3 -m harness.uvlo run uvlo --no-write` checks
+a single point and `python3 -m harness.uvlo grid uvlo` records the full
+matrix. The grid command composes one portable deck per point and submits
+them in a single `klt sim` request with a 600 s capacity wait and the PDK
+revision gate. Add `--dry-run` to stage and validate the decks before
+submission. Use `uvlo_deadstart` for the dead-start bench.
 
 ## Waveform input contract
 
