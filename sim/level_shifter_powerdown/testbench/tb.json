@@ -1,0 +1,75 @@
+{
+  "name": "level_shifter_powerdown",
+  "netlist": "ls_powerdown.spice",
+  "description": "VDDH 0 to 5.5 V to 0 at 1 V/us with VDDL at 1.8 V, one instance with IN high and one with IN low.",
+  "claim": "SOA.3 through the whole fast VDDH fall: each VDDH-domain node stays within -0.20 V to VDDH(t) + 0.20 V.",
+  "netlist_provenance": "schematic",
+  "nominal_supply_v": 5.0,
+  "supply_tolerance": 0.1,
+  "temperatures_c": [
+    -40,
+    27,
+    125
+  ],
+  "corners": [
+    "mos"
+  ],
+  "analyses": [
+    "set wr_singlescale",
+    "set wr_vecnames",
+    "set numdgt=15",
+    "tran 1n 11u 0 1n"
+  ],
+  "measure": {
+    "vhi_fall_over_v": "0",
+    "latb_fall_over_v": "0",
+    "outb_fall_over_v": "0",
+    "mid_fall_over_v": "0",
+    "out_fall_over_v": "0",
+    "fall_under_v": "0",
+    "soa_violations": "0",
+    "soa_rail_violations": "0",
+    "floating_nodes": "0",
+    "soa_rail_tracking_exceptions": "0"
+  },
+  "checks": {
+    "vhi_fall_over_v": {
+      "max": 0.2
+    },
+    "latb_fall_over_v": {
+      "max": 0.2
+    },
+    "outb_fall_over_v": {
+      "max": 0.2
+    },
+    "mid_fall_over_v": {
+      "max": 0.2
+    },
+    "out_fall_over_v": {
+      "max": 0.2
+    },
+    "fall_under_v": {
+      "max": 0.2
+    },
+    "soa_violations": {
+      "max": 0
+    },
+    "soa_rail_violations": {
+      "max": 0
+    },
+    "floating_nodes": {
+      "max": 0
+    }
+  },
+  "evidence": {
+    "record_kind": "corner-matrix",
+    "extra": {
+      "Load": "100 fF to ground per output on every DUT instance",
+      "SOA limits": "Each g5v0d10v5 MOS: |VGS|, |VGD| and |VBS| \u2264 5.5 V, |VDS| \u2264 11 V. High-domain nodes within \u22120.20 V to VDDH + 0.20 V. All MOS use thick oxide. No SOA.2 exceptions apply.",
+      "fall margins": "*_fall_over_v is the largest Vnode - VDDH(t) from 5.5 us to 11 us over both instances. fall_under_v is the largest excursion below ground. soa_rail_violations counts node-samples over the whole trace."
+    },
+    "notes": [
+      "Run with python3 -m sim.harness.level_shifter. Derived measurements replace the scalar placeholders after each trace is read."
+    ]
+  }
+}

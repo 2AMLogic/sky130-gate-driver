@@ -1,0 +1,20 @@
+* Frozen netlist snapshot for record 20261228-063906-9a50c1a
+* sha256     : 8d033a071904df4a81b63d9b2d43c18b812b760dd8122a929b6f0c71fab8dad8
+* This is a verbatim copy taken at record time. Do not edit.
+* The component runner sets ls_vddl for each supply pair.
+VH vddh 0 {vdd_val}
+VL vddl 0 {ls_vddl}
+VI in 0 PULSE(0 {ls_vddl} 1u 1n 1n 4.999u 10u)
+XDUT in vddh vddl 0 out outb level_shifter
+CO out 0 100f
+CB outb 0 100f
+* IN.3 is a separate DUT with no voltage source on its IN pin.
+VHF vddh_f 0 {vdd_val}
+VLF vddl_f 0 {ls_vddl}
+XOPEN in_f vddh_f vddl_f 0 out_f outb_f level_shifter
+COF out_f 0 100f
+CBF outb_f 0 100f
+* The res_xhigh_po model admits a spurious DC root (VHI near 71 V on a 5 V
+* supply, seen at sf/125 C/5.00 V). Start the solver on the physical branch.
+* A nodeset is only an initial guess; it does not hold the node.
+.nodeset v(xdut.vhi)={vdd_val} v(xopen.vhi)={vdd_val}
