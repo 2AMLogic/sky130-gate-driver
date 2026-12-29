@@ -47,9 +47,11 @@ Done and on `main`:
 - **SOA.1 misses at all 15 high-line points.** At 5.50 V each point has
   111 above-limit terminal pairs on the timing bench and 119 on forced
   output. At `tt`, 27 °C, one feedforward capacitor reduced the gate peaks
-  to 5.6210 and 5.6376 V. Both still exceed 5.5 V. #34 retains the
-  schematic and tracks the peak readout for the other 14 points on each
-  bench. DR-0004 proposes keeping SOA.1 at high line. [Design attempt](design/output_stage.md#the-hh-point-a-recorded-miss-against-soa1) · [Proposed DR-0004](spec/decision-records/DR-0004-soa1-high-line.md)
+  to 5.6210 and 5.6376 V. Both still exceed 5.5 V, and #34 retains the
+  schematic. Over the 15 points the worst peak is `VGD` on `MNX` (`GNB`) at
+  `ff`, 125 °C: 5.6411 V timing and 5.6638 V forced output
+  ([peak record](sim/output_stage_sweep/records/20261229-eefc0fd-high-line-peaks.md)).
+  DR-0004 proposes keeping SOA.1 at high line. [Design attempt](design/output_stage.md#the-hh-point-a-recorded-miss-against-soa1) · [Proposed DR-0004](spec/decision-records/DR-0004-soa1-high-line.md)
 
 Not on `main`: the level shifter, the UVLO supervisor, the integrated driver,
 its 45-point grid record, any mismatch Monte Carlo record, any layout. The

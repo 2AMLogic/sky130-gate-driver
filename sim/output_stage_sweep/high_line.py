@@ -21,6 +21,7 @@ RECORDS = {
 
 # Rule used to write #27, independent of later changes to the live bench grader.
 P45_SOA1_LIMITS = {"gs": 5.5, "gd": 5.5, "bs": 5.5, "ds": 11.0}
+P45_SOA1_RULE = "magnitude (#27): peak abs VGS VGD VBS > 5.5 V or VDS > 11.0 V"
 P45_SOA1_EVIDENCE = "- **SOA limits**: sky130_fd_pr__*_g5v0d10v5: VGS, VGD, VBS 5.5 V, VDS 11.0 V (SOA.1)"
 
 # Exploratory DUT delta. D and S on ACT, gate on GNB, body on GND.
@@ -141,6 +142,7 @@ def collect(bench, out, destination, source_record=None):
             raise ValueError(f"{source}: {point}: SOA.1 count differs (recorded {recorded_count}, measured {count})")
         rows.append({
             "record": source, "point": point, "soa1": "miss" if count else "pass", "soa1_readings": count,
+            "grading_rule": P45_SOA1_RULE,
             **peak, "trace_sha256": digest,
         })
     with destination.open("x", newline="") as handle:
