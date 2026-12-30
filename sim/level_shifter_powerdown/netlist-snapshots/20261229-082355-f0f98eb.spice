@@ -1,0 +1,15 @@
+* Frozen netlist snapshot for record 20261229-082355-f0f98eb
+* sha256     : 693bbbc84f5a6666089786886a1eac5217f5bef103ab7238be76428dec988aeb
+* This is a verbatim copy taken at record time. Do not edit.
+* SOA.3 power-down: VDDH rises and falls at 1 V/us with VDDL present.
+VH vddh 0 PWL(0 0 5.5u 5.5 11u 0)
+VL vddl 0 1.8
+VI in 0 1.8
+XDUT in vddh vddl 0 out outb level_shifter
+XLOW 0 vddh vddl 0 out_low outb_low level_shifter
+CO out 0 100f
+CB outb 0 100f
+COL out_low 0 100f
+CBL outb_low 0 100f
+* Initial guess only; the supply starts at zero.
+.nodeset v(xdut.vhi)=0 v(xlow.vhi)=0

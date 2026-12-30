@@ -4,6 +4,11 @@ Chronological record of merged pull requests and closed issues.
 
 ## Entries
 
+### 2026-12-29
+
+- **PR #41**: test: record the 5.50 V output-stage capacitor trial
+- **PR #16**: feat: add cold-safe VDDH UVLO supervisor with P45 benches
+
 ### 2026-12-26
 
 - **PR #38**: sim(output_stage): derive the NC-3 control summary from the graded misses

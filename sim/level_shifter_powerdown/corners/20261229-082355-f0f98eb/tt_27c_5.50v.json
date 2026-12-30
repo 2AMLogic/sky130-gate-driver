@@ -1,0 +1,12 @@
+{
+  "vhi_fall_over_v": 0.0008593107767374034,
+  "latb_fall_over_v": 0.3719428271165303,
+  "outb_fall_over_v": 0.09920720149692575,
+  "mid_fall_over_v": 0.0992284417557067,
+  "out_fall_over_v": -0.0006100526313832962,
+  "fall_under_v": 0.002527001042421376,
+  "soa_violations": 0,
+  "soa_rail_violations": 298,
+  "floating_nodes": 0,
+  "soa_rail_tracking_exceptions": 0
+}

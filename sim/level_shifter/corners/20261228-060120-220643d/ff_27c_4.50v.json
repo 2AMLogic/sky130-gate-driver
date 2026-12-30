@@ -1,0 +1,20 @@
+{
+  "out_high_fraction": 0.9694064065799591,
+  "outb_high_fraction": 0.9916663564466136,
+  "out_low_v": 1.619497623773285e-07,
+  "outb_low_v": 0.0009187071770488862,
+  "floating_out_peak_v": 2.892135093916775e-09,
+  "t_pd_lh_s": 7.0262617636285445e-09,
+  "t_pd_hl_s": 9.811687326560885e-09,
+  "t_pd_skew_s": 2.785425562932341e-09,
+  "t_r_s": 2.29907431022892e-08,
+  "t_f_s": 1.0496092106341552e-08,
+  "i_vddh_static_a": 8.655438993009725e-06,
+  "i_vddl_static_a": 4.879418390940169e-07,
+  "vddl_v": 1.62,
+  "soa_violations": 0,
+  "soa_rail_violations": 0,
+  "floating_nodes": 0,
+  "soa_rail_tracking_exceptions": 0,
+  "in_high_current_a": 1.620299729140373e-06
+}
