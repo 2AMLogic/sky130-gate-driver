@@ -16,8 +16,8 @@ general terms. Report other tooling problems to the owner of the affected
 tool or service, as with the fleet batch-capacity issue below
 ([`CLAUDE.md`](CLAUDE.md)).
 
-Status as of 2026-12-26 (`main` at `1d35c77`), with the SOA.1 disposition
-updated 2026-12-29. This file orders the work; it is not evidence and sets no limit. The evidence of record is the append-only
+Component evidence as of 2026-12-30, including the signed SOA.1 re-grade
+in PR #30. This file orders the work; it is not evidence and sets no limit. The evidence of record is the append-only
 records under [`sim/`](sim/README.md), the limits are the rows of
 [`spec/target-spec.md`](spec/target-spec.md) and the decisions are in
 [`spec/decision-records/`](spec/README.md). `WORK_PLAN.md` is a generated
@@ -25,21 +25,21 @@ snapshot of the tracker, not direction.
 
 ## Where it stands
 
-Done and on `main`:
+Component milestones and the ratification proposal:
 
-- **Target spec, ratified in part (#25).** 19 rows of
-  `spec/target-spec.md` are ratified; DRV.2–DRV.5, TIM.1–TIM.4, DT.1, ST.1, UVL.2, UVL.7,
+- **Partial ratification (#25, PR #30).** The PR puts forward 19 rows of
+  `spec/target-spec.md`; DRV.2–DRV.5, TIM.1–TIM.4, DT.1, ST.1, UVL.2, UVL.7,
   FS.2, SOA.3, SOA.4, LT.2, AREA.1 and AREA-EFF stay `proposed`
-  ([DR-0003](spec/decision-records/DR-0003-ratification-scope.md)). Only the
-  ratified rows are limits anyone may cite (#1, #17).
+  ([DR-0003](spec/decision-records/DR-0003-ratification-scope.md)). The status takes effect on merge after
+  both reviews, operator ratification and the ratification check (#1, #17).
 - **Measurement harness and CI.** Hermetic extractors for timing, peak current,
   `R_ON`, UVLO thresholds, shoot-through charge and terminal SOA, with
   planted-fault negative controls, run on every pull request
   ([`sim/README.md`](sim/README.md), #2).
 - **Output stage, recorded over grid P45.** The break-before-make pre-driver
   and push-pull output stage is drawn, netlisted and recorded at N0 (`tt`,
-  27 °C, 5.00 V), where it meets every target and N0 stretch value it was
-  measured against, and the NC-3 known-bad variant fails as it must
+  27 °C, 5.00 V), where its recorded timing and drive meet the N0 targets
+  and stretches, and the NC-3 known-bad variant fails as it must
   ([`design/output_stage.md`](design/output_stage.md), #6). Its three
   component benches are recorded at all 45 points as component evidence
   against the proposed limits, every point against the every-point column and
@@ -47,31 +47,26 @@ Done and on `main`:
   are input to spec §7 item 3.
 - **SOA.1 misses at all 15 high-line points.** At 5.50 V each point has
   111 above-limit terminal pairs on the timing bench and 119 on forced
-  output. At `tt`, 27 °C, one feedforward capacitor reduced the gate peaks
+  output under #27’s magnitude rule. The [signed re-grade](sim/output_stage_sweep/records/20261230-signed-soa1.md)
+  also finds nominal misses. At `tt`, 27 °C the timing/forced counts are
+  7/9 at 5.00 V and 118/128 at 5.50 V. At `tt`, 27 °C, one feedforward capacitor reduced the gate peaks
   to 5.6210 and 5.6376 V. Both still exceed 5.5 V, and #34 retains the
   schematic. Over the 15 points the worst peak is `VGD` on `MNX` (`GNB`) at
   `ff`, 125 °C: 5.6411 V timing and 5.6638 V forced output
   ([peak record](sim/output_stage_sweep/records/20261229-eefc0fd-high-line-peaks.md)).
   DR-0004 proposes keeping SOA.1 at high line. [Design attempt](design/output_stage.md#the-hh-point-a-recorded-miss-against-soa1) · [Proposed DR-0004](spec/decision-records/DR-0004-soa1-high-line.md)
 
-Not on `main`: the level shifter, the UVLO supervisor, the integrated driver,
-its 45-point grid record, any mismatch Monte Carlo record, any layout. The
-README's `Design stage` field reads `spec` and its area field `not yet
-measured`.
+The [level shifter](design/level_shifter.md) has powered and fail-safe P45
+records and both powered cross-supply points on the committed netlist (#42).
+The integrated driver, its P45 record, mismatch Monte Carlo and layout are
+outstanding.
 
 ## Now
 
-- **Level shifter** ([#4](https://github.com/2AMLogic/sky130-gate-driver/issues/4),
-  `loom:important`; PR #12). Fail-safe 1.8 V to 5 V shifter with the
-  `VDDL`-absent behaviour proven in isolation (FS.1, FS.2). Nominal design and
-  bench are repaired; the two P45 matrices and the powered cross-supply record
-  are outstanding.
-- **UVLO supervisor** ([#5](https://github.com/2AMLogic/sky130-gate-driver/issues/5);
-  PR #16). `Vbe`/`dVbe`-referenced supervisor with the start-up path of UVL.8.
-  Review findings are repaired at N0; the replacement P45 runs for the ramp and
-  dead-start benches are outstanding.
-
-Both are held on the same thing; see Blocked and waiting.
+- **UVLO supervisor** ([#5](https://github.com/2AMLogic/sky130-gate-driver/issues/5)).
+  The ramp and dead-start benches have N0 records with the updated load.
+  Replacement P45 runs are outstanding. Re-grade the clamp transitions and
+  signed terminal stresses with the rules in DR-0003.
 
 ## Next
 
@@ -120,14 +115,11 @@ the project will proceed to layout or tape-out is open (question 4).
 
 ## Blocked and waiting
 
-- **PR #12 and PR #16: batch capacity for the P45 grids.** Both submissions
-  stopped before upload because the submitting host lacked the batch submission
-  profile. Named blocker:
-  [2AMLogic/2am#9353](https://github.com/2AMLogic/2am/issues/9353). Release
-  condition, from the PR threads: run both pull requests' outstanding grids on
-  a batch-capable host, resolve any failed limit, then re-review.
-- **#3, #7, #8: sequencing.** #7 waits on #4 and #5; #8 waits on #7; #3 is the
-  parent and closes with them.
+- **UVLO P45 capacity.** #5 tracks the two outstanding replacement grids
+  and the batch submission profile needed to run them.
+  [UVLO evidence](design/uvlo.md) · [Fleet capability](https://github.com/2AMLogic/2am/issues/10105)
+- **#3, #7, #8 sequencing.** #7 integrates the components. #8 uses that
+  record for mismatch. #3 is the parent milestone.
 - **The 18 `proposed` rows: evidence.** Each has a settling event in
   [DR-0003](spec/decision-records/DR-0003-ratification-scope.md) D1. A later
   ratifying pull request takes the same path: push the status change before
@@ -151,8 +143,8 @@ the project will proceed to layout or tape-out is open (question 4).
 
 ## Open direction questions
 
-1. Answered: #25 carried the partial ratification of the spec, DR-0001 and
-   DR-0002 ([DR-0003](spec/decision-records/DR-0003-ratification-scope.md)).
+1. PR #30 carries the partial ratification of the spec, DR-0001 and
+   DR-0002 for #25 ([DR-0003](spec/decision-records/DR-0003-ratification-scope.md)).
 2. May #7 and #8 record full-grid evidence against the rows still `proposed` and re-grade it after they are ratified?
 3. Does the operator confirm the automated selections on #15, #17 and #34? #34's bounded circuit attempt still misses SOA.1. DR-0004 proposes keeping the bound at 5.50 V, and #7 owns the integrated measurement. Ratification remains open.
 4. Is layout (DRC and LVS through `klt`, LT.1, LT.2, AREA.1) the committed stage after #8, and is a tape-out intended for this block? The README ladder names `silicon` but nothing in the repository commits to it.

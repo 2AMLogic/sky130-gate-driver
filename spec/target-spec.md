@@ -15,7 +15,8 @@ testbench"), and a ratified row is not a claim that the block meets it. The
 decisions behind each row, the alternatives weighed and the screening probe
 that grounds the drive-strength numbers are in
 [`decision-records/DR-0001-target-spec.md`](decision-records/DR-0001-target-spec.md)
-(DR-0001). Nothing has been simulated at more than one corner in this repo.
+(DR-0001). DR-0003 identifies the completed component grids. The integrated
+P45 and mismatch records remain open in #7 and #8.
 
 ## 1. Block function and interface
 
@@ -39,8 +40,11 @@ Not built here: a floating bootstrap high-side channel, and the PWM loop
 125} °C × supply point {LL: `VDDL` 1.62 V with `VDDH` 4.50 V; NOM: 1.80 V with
 5.00 V; HH: 1.98 V with 5.50 V} = 45 points. **Nominal point N0** = `tt`, 27 °C,
 NOM. The two supplies move together, so the cross pairs (1.62 V with 5.50 V,
-1.98 V with 4.50 V) are not in P45; rows that depend on both rails (IN.1,
-TIM.*, SOA.*) also take those two cross pairs at `tt`, 27 °C. For the UVLO rows
+1.98 V with 4.50 V) are not in P45; rows that depend on both rails also take **both** cross pairs at
+`tt`, 27 °C, including IN.1, IN.3, IQ.1, IQ.2, TIM.* and SOA.*. Apply both IN.3 conditions (floating input
+and pull-down current with `IN` high) and both static input states for each
+quiescent rail current. The 1.62 V / 5.50 V pair exercises the level shifter
+with the weakest logic drive at maximum driver supply. For the UVLO rows
 `VDDH` is the swept variable and the supply point fixes `VDDL` only. FS.1 and
 FS.2 run at the 15 process × temperature points with `VDDH` ramped, plus a
 step to each of the three `VDDH` levels (45 runs).
@@ -50,7 +54,11 @@ testbench) with the library's `<section>_mm` form (`MC_MM_SWITCH=1`), a
 recorded seed, and the same limits. The model's mismatch term scales as
 `1/sqrt(L·W·mult)`: `W` is an instance's whole width, and `mult` scales the
 statistics but not the current. Fingers of one device therefore go in as `nf`
-with the full `W`, and parallel devices as `m`, each drawing its own spread.
+with the full `W`. For independent parallel MOS devices, netlist one subcircuit
+instance per physical device, each with its own geometry, `m=1` and `mult=1`.
+The continuous model evaluates the random threshold term once per instance.
+An instance with `m=N` shares one draw across its copies, and `m` is absent
+from the denominator [L1].
 Every MC record carries two controls and a declaration:
 
 - determinism: mismatch off reproduces the nominal run bit-for-bit;
@@ -162,9 +170,9 @@ SOA.2 has the same property on the `VDDL` domain: at the HH point `VDDL` =
 1.98 V equals its ceiling, so a full-swing node has 0 mV of overshoot margin.
 SOA.4 is SOA.3's counterpart there, a bound on node excursion past the rails.
 It does not raise SOA.2's ceiling: an overshoot that takes a terminal
-difference above 1.98 V violates SOA.2 whether or not it passes SOA.4. There
-is no `VDDL`-domain circuit record yet. If one shows that SOA.2 cannot be met
-at HH, the remedy is a circuit change or a new decision record (§7, item 1).
+difference above 1.98 V violates SOA.2 whether or not it passes SOA.4. The
+[recorded level shifter](../design/level_shifter.md) uses thick-oxide devices
+on both sides. If a circuit using `*_01v8` devices misses SOA.2 at HH, the remedy is a circuit change or a new decision record (§7, item 1).
 
 **SOA.3 test condition during power-down.** Apply SOA.3 to every
 `VDDH`-domain node throughout the falling `VDDH` ramp, through its endpoint,
@@ -202,10 +210,10 @@ for a separate power-down bound are in
 | UVL.2 | UVLO hysteresis `V_HYS` | ≥ 150 mV, every point; ≤ 350 mV so that `V_UVLO,F` ≥ 3.25 V | — | `V_UVLO,R` − `V_UVLO,F`; the upper bound is provisional | proposed |
 | UVL.3 | Statistical ceiling | `V_UVLO,R`: mean + 3·`sigma_upper` ≤ 4.40 V at every point | — | 200 MC runs per point, continuous set (§2); 100 mV below the 4.50 V low line | **RATIFIED** |
 | UVL.4 | No lock-out at low line | at `VDDH` = 4.50 V, `IN` high drives `OUT` ≥ 0.9·`VDDH`, every point and every MC sample | — | the cold low-line failure this spec exists to prevent | **RATIFIED** |
-| UVL.5 | Held low under UVLO | with `IN` high, `OUT` < 0.2 V before first release at `V_UVLO,R` on the rise and while `VDDH` < `V_UVLO,F` on the fall | — | §5 thresholds, NC-2 | **RATIFIED** |
+| UVL.5 | Held low under UVLO | with `IN` high, `OUT` < 0.2 V through the rising clamp boundary and from the falling clamp boundary (§5) | — | §5 thresholds, NC-2 | **RATIFIED** |
 | UVL.6 | UVLO response `t_UVLO` | ≤ 500 ns, every point | ≤ 250 ns | `VDDH` steps from the point's level to `V_UVLO,F` − 0.3 V in 10 ns; from the crossing to `OUT` < 0.5 V | **RATIFIED** |
 | UVL.7 | Independence of `VDDL` | `V_UVLO,R` moves ≤ ±50 mV over the three `VDDL` levels | — | provisional | proposed |
-| UVL.8 | Start-up state | from any initial condition, including an unstarted reference, `OUT` < 0.2 V until `VDDH` passes that point's `V_UVLO,R` | — | NC-2, dead-start variant | **RATIFIED** |
+| UVL.8 | Start-up state | from any initial condition, including an unstarted reference, `OUT` < 0.2 V through the rising clamp boundary, then a single release edge (§5) | — | NC-2, dead-start variant | **RATIFIED** |
 | FS.1 | `VDDL` absent | `VDDL` = 0 V: `OUT` < 0.2 V (peak) | — | NC-1 | **RATIFIED** |
 | FS.2 | `IN` current, `VDDL` absent | ≤ 10 µA at `IN` = 1.98 V | — | provisional | proposed |
 | IQ.1 | Quiescent current, `I_VDDH` | ≤ 80 µA, every point, `IN` = 0 and `IN` = `VDDL` | ≤ 40 µA at N0 | static, `OUT` open, UVLO released, settled 10 µs | **RATIFIED** |
@@ -230,6 +238,26 @@ lists them for the reviews to accept, move or strike.
 at the grid point's level. `V_UVLO,R` is the rising-rail level at which `OUT`
 first exceeds 0.5 V; `V_UVLO,F` the falling-rail level at which it drops back.
 The slow ramp makes the threshold quasi-static; dynamic error stays in UVL.6.
+
+**Hold-low windows (UVL.5, UVL.8, NC-2).** On each ramp use the companion
+`IN`-high trace at the same PVT, ramp rate and initial condition. Interpolate
+linearly between trace samples for the two 0.5 V trips and the two rail
+boundaries below. A missing edge or an out-of-range release fails the
+commanded-on calibration. Use its boundaries for the toggling-input leg as
+well. Report the §5 threshold levels on the 1 V/ms ramp.
+
+| Ramp | Guaranteed clamp, including its boundary | Permitted transition with `IN` high |
+|---|---|---|
+| Rising | From start-up through `VDDH = V_UVLO,R − 1 mV`, `OUT < 0.2 V` | Once `OUT` reaches 0.2 V it rises monotonically to the 0.5 V release crossing. |
+| Falling | From `VDDH = V_UVLO,F − 1 mV` through the end of the fall, `OUT < 0.2 V` | From the falling 0.5 V crossing, `OUT` falls monotonically through 0.2 V and stays below it. |
+
+Grade the whole clamped interval, including its interpolated endpoint. The
+1 mV rail interval is the existing UVLO bench allowance on either edge
+(1 µs at 1 V/ms and 1 ns at 1 V/µs). A separate pulse reaching 0.2 V
+in either window or its transition fails. With `IN` held high, `OUT` stays
+at or above 0.5 V between trips. With `IN` toggling, `OUT` follows `IN`
+while released and stays clamped in the same guaranteed windows. A data
+edge cannot establish a new trip. UVL.6 retains its separate step-response test.
 
 **Pass rules for the threshold rows.** `sigma_upper` is §2's.
 
@@ -314,7 +342,7 @@ control, not a passing block.
 | ID | Name | Stimulus and measurement | Pass rule | Known-bad variant that must fail |
 |---|---|---|---|---|
 | NC-1 | Power-up glitch, `VDDL` absent | `VDDL` = 0 V; `VDDH` ramps 0 → 5.5 V (10 ms, 1 ms, 1 µs) and steps 0 → 4.50/5.00/5.50 V in 1 ns; `IN` unconnected, and driven 0 ↔ 1.8 V at 100 kHz; peak `V_OUT` | < 0.2 V | fail-safe pull-down removed: `OUT` rises above 0.2 V |
-| NC-2 | UVLO ramp holds `OUT` low | `VDDH` triangle 0 → 5.5 V → 0 at 1 V/ms and 1 V/µs, `IN` high and `IN` toggling; `V_OUT` against `VDDH`; dead-start initial conditions for UVL.8 | `V_OUT` < 0.2 V before first release at `V_UVLO,R` on the rise and while `VDDH` < `V_UVLO,F` on the fall; `OUT` follows `IN` from release until the falling trip | UVLO pull-down disabled: `OUT` follows `IN` at 2 V |
+| NC-2 | UVLO ramp holds `OUT` low | `VDDH` triangle 0 → 5.5 V → 0 at 1 V/ms and 1 V/µs, `IN` high and `IN` toggling; `V_OUT` against `VDDH`; dead-start initial conditions for UVL.8 | `V_OUT` < 0.2 V throughout both §5 clamp windows, including dead start; only the §5 transition edges are permitted; `OUT` follows `IN` while released | UVLO pull-down disabled: `OUT` follows `IN` at 2 V |
 | NC-3 | Shoot-through overlap | the TIM.1 edge train; charge from `VDDH` per edge, and the overlap of the two output gate drives | `Q_ST` ≤ 0.25 nC; no overlap | dead-time set to 0: `Q_ST` exceeds the bound |
 | NC-4 | Corner switching is live | the harness self-test, normal and `sabotage`d | the sabotaged run's per-axis sensitivity checks fail | by construction |
 | NC-5 | Mismatch is live | the MC controls of §2 | off reproduces nominal exactly; ×2.5 is detected | by construction |
@@ -341,8 +369,9 @@ The options, recommendations and evidence are in
    **Resolved: keep the raised currents (DR-0003 D2; DR-0001 D5 and the #6 N0 records).**
 3. **Any-corner timing factor.** The 2× step from N0 to any-point bounds is an
    estimate from the published corner spread and the models' temperature
-   terms. Issue #2's first full-grid run replaces it through a decision record.
-   **Open: the first full-grid run (#27, #7) settles it by decision record; TIM.1…TIM.3, and DRV.2…DRV.5 with their any-point factor of two, stay `proposed`.**
+   terms. The completed output-stage grid (#27) supplies component ratios
+   (DR-0003 D2). **Open until #7 records the integrated grid and a decision
+   record settles the factor. TIM.1…TIM.3 and DRV.2…DRV.5 stay `proposed`.**
 4. **Provisional bounds:** DT.1, ST.1, TIM.4, the upper bound of UVL.2, UVL.7,
    FS.2, SOA.3, SOA.4, AREA.1, AREA-EFF.
    **Open: each row stays `proposed` until the event in DR-0003 D1 (#4, #5, #7, #8, a recorded area derivation or layout, a first `klt economy` run).**

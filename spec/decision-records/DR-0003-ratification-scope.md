@@ -22,12 +22,16 @@ operator's ratification and `2am/ratification` (`CLAUDE.md`) and is merged.
 
 The spec, DR-0001 and DR-0002 were all `proposed`, and no issue carried their
 ratification (issue #25). Component work is measured against the rows, so a
-late change means grading records again. The evidence on `main` is the output
-stage at two single points, `tt`, 27 °C, 5.00 V and 5.50 V
-([`design/output_stage.md`](../../design/output_stage.md)). There is no
-45-point record, no mismatch Monte Carlo record and no layout. The UVLO and
-level-shifter benches (PR #16, PR #12) are unmerged, and nothing here rests on
-them.
+late change means grading records again. Issue #27 recorded the selected output
+stage over all 45 PVT points on the [timing](../../sim/output_stage/records/20261226-091420-5c72c9b.md),
+[forced-output](../../sim/output_stage_forced/records/20261226-095524-b3d754a.md)
+and [NC-3](../../sim/output_stage_nc3/records/20261226-095524-b3d754a.md)
+benches. The [level shifter](../../design/level_shifter.md) also has powered
+and fail-safe P45 records and powered cross-supply measurements. The
+[UVLO supervisor](../../design/uvlo.md) has nominal ramp and dead-start
+records for the updated load. Its older grids used a different load and
+hold-low guard. The integrated driver P45 (#7), mismatch (#8) and layout
+remain outstanding.
 
 A ratified row is a ratified *target*. It is not a statement that the block
 meets it.
@@ -55,15 +59,15 @@ take their row's status.
 
 | Row | Why | What settles it |
 |---|---|---|
-| TIM.1, TIM.2, TIM.3 | any-point bounds rest on the 2× estimate (item 3) | the first full-grid run (#27 output stage alone, #7 integrated driver), then a decision record |
-| DRV.2, DRV.3, DRV.4, DRV.5 | any-point bounds rest on the same factor of two from N0 as item 3 | the first full-grid forced-output run (#27, #7), then a decision record |
+| TIM.1, TIM.2, TIM.3 | any-point bounds rest on the 2× estimate (item 3) | completed component grid #27 informs the decision record after the integrated grid #7 |
+| DRV.2, DRV.3, DRV.4, DRV.5 | any-point bounds rest on the same factor of two from N0 as item 3 | completed forced-output grid #27 informs the decision record after #7 |
 | TIM.4 | provisional | #7's 45-point record |
 | DT.1, ST.1 | provisional | #7's 45-point record and #8's Monte Carlo |
 | UVL.2 | upper bound (350 mV) provisional | the supervisor's 45-point record (#5) and #8 |
 | UVL.7 | provisional | the supervisor's 45-point record (#5), confirmed by #7 |
-| FS.2 | provisional | the level shifter's 45-point record (#4) |
+| FS.2 | provisional | review the completed fail-safe P45 record (#42) in a later ratification |
 | SOA.3 (±0.20 V) | provisional, with recorded UVLO misses against it (DR-0002 D3) | #7's integrated measurement and any mitigation assessment |
-| SOA.4 (±0.20 V) | new and provisional; no `VDDL`-domain circuit record exists | the level shifter's 45-point record (#4) and #7's integrated measurement |
+| SOA.4 (±0.20 V) | provisional logic-domain rail margin | review the level-shifter records (#42) and #7's integrated node measurements |
 | AREA.1 | no derivation is recorded: DR-0001 D9 only keeps the draft's bounds, and there is no floorplan, device-area or guard-ring estimate | a recorded area derivation, or a DRC-clean, LVS-matched layout |
 | LT.2 | no limit is identified, and see D3 | the layout's electromigration check |
 | AREA-EFF | no utilization floor, three provisional numbers (item 7) | a first `klt economy` run |
@@ -90,25 +94,25 @@ recorded 0.658 A and 0.599 A
 ([record](../../sim/output_stage_forced/records/20261220-084858-b3d27f4.md))
 with `t_r` 9.02 ns and `t_f` 8.03 ns into 1 nF
 ([record](../../sim/output_stage/records/20261220-084914-385f0fa.md)), so (a)
-is reachable at that point. It says nothing about the other 44.
+is reachable at that point. Item 3 gives the selected sizing over P45.
 
 **Item 3, the 2× any-point timing factor: open.**
-Settled by the first full-grid run, through a decision record. The spec named
-issue #2 for that run; #2 closed without one, and #27 and #7 now carry it.
-DRV.2…DRV.5 also have any-point bounds a factor of two from N0, so D1's
-whole-row rule keeps them `proposed` too, N0 halves included. The EE review at
-`c698d02` estimated the N0 to `ss`, 125 °C, 4.50 V derating by hand at 1.7 to
-2.0×: the factor sits at its own bound with no margin. That estimate is not a
-record. Rejected: putting the four rows forward with the estimate recorded,
-which would ratify a bound with no shown margin; splitting each row to ratify
-the N0 half, which D1 rejects. The N0 record (0.658 A, 0.599 A) does not
-settle the any-point half.
+For the selected sizing, #27 measures worst/N0 ratios of 1.29, 1.32 and
+1.33 for propagation delay, rise and fall time, respectively (1.37 for delay
+mismatch). For the four drive rows the adverse ratios are 1.41 and 1.43
+(N0/worst source and sink current) and 1.30 and 1.31 (worst/N0 pull-up
+and pull-down resistance). These component results replace the earlier hand
+estimate. The level shifter and supervisor are outside those benches.
+#7 measures the integrated driver over P45, then a decision record settles
+the any-point factors. TIM.1…TIM.3 and DRV.2…DRV.5 stay proposed in full.
+[Measurements and sizing](../../design/output_stage.md#over-grid-p45-issue-27)
 
 **Item 4, provisional bounds: open, all ten.**
 DT.1, ST.1, TIM.4, UVL.2 (upper), UVL.7, FS.2, SOA.3, SOA.4, AREA.1 and AREA-EFF. Options for
 each: accept, move or strike. Recommendation: none of the three yet; the
 settling events are in D1's table. The N0 values on record for DT.1 (3.37 ns),
-ST.1 (0.0032 pC) and TIM.4 (3.482 ns) are one point of 45 and no mismatch run.
+ST.1 (0.0032 pC) and TIM.4 (3.482 ns) are from the original single-point record. #27 supplies the selected sizing’s
+component grid. Integrated and mismatch results remain open.
 
 **Item 5, two model sets: resolved, require both for the UVL.1 and UVL.2
 levels; UVL.3 on the continuous set only.**
@@ -139,8 +143,8 @@ replace it, by record, with the simulated worst-case peak.
 
 ### D4 — Grading changes from the EE review
 
-The EE review at head `74f3e63` requested changes. No measurement motivates
-any of them: there is no UVLO or 45-point record on `main`.
+The EE review at head `74f3e63` requested changes. At that review, the base had no UVLO or P45 record. These
+changes preceded the component records cited above.
 
 1. **UVL.1 pass rule (spec §5).** §2 sent the threshold rows to §5, which gave
    none. Now: 3.6…4.3 V on every mismatch-off run, and mean − 3·`sigma_upper`
@@ -194,9 +198,9 @@ finding is in D2 item 3):
    1.98 V ceiling, SUP.1's maximum, to every difference between
    `VDDL`-referenced nodes, switching nodes included, on model validity [W1]
    alone. It relies on no duty-cycle allowance and grants nothing above the
-   rail maximum. It is not bounded per node because `main` has no
-   `VDDL`-domain circuit and so no node list or measurement to set such bounds
-   from. The first `VDDL`-domain circuit record can narrow it by a new record.
+   rail maximum. It is not bounded per node because the base then lacked
+   a `VDDL`-domain circuit. The level shifter since measured uses thick oxide
+   throughout. A later record with thin-oxide terminal data can narrow it.
 10. **No second source for the statistical UVLO rules.** Point 2 drops the
     legacy cross-check for UVL.3 and the UVL.1 floor and nothing replaces it.
     Both rest on the continuous set alone, whose PMOS threshold-mismatch
@@ -214,24 +218,59 @@ requested three corrections:
     as transcribed in spec §3.2. The harness checks both signed extrema to
     detect forward bias that a magnitude check misses. The 1.98 V exception
     from points 3 and 9 now applies only to `VGS`, `VGD` and `VDS`.
-13. **Hold-low windows (UVL.5, NC-2).** Apply the 0.2 V bound before first
-    release on the rise and below `V_UVLO,F` on the fall. The driver stays
-    released through the hysteresis band on the fall.
+13. **Hold-low windows (UVL.5, UVL.8, NC-2).** The 0.5 V crossings measure
+    the trips. The guarantee of `OUT < 0.2 V` extends through the rising
+    rail crossing at `V_UVLO,R − 1 mV` and starts again at the falling rail
+    crossing at `V_UVLO,F − 1 mV`. This uses the existing 1 mV bench guard.
+    Interpolate both boundaries and grade the transition between each boundary
+    and its trip as a single monotonic edge above 0.2 V. A separate glitch
+    there fails. Spec §5 defines the `IN`-high calibration used also for NC-2
+    with toggling input. UVL.6 grades the step response independently.
 14. **Strict tap spacing (LT.1).** Require less than 15 µm, as specified by
     LU.2 and LU.3 in [L2].
 
+The EE review at `b8e432c` also corrected two verification conditions:
+
+15. **Cross-supply grading (§2).** Add IN.3 and both static input states of
+    IQ.1 and IQ.2 at both cross pairs. P45 couples the two rails and misses
+    the minimum logic drive at maximum driver supply. #7 owes the integrated
+    measurements in addition to the 45 coupled points.
+16. **Independent mismatch (§2).** The continuous 5 V NMOS model [L1] draws
+    its threshold perturbation once per instance, scaled by
+    `1/sqrt(L·W·mult)`. Electrical multiplicity `m` does not enter that
+    expression. Netlist independent parallel devices as separate instances
+    with unit multiplicities. #8 must record that geometry and its MC controls.
+
 ## Recorded misses against rows in scope
 
-- **SOA.1, put forward, is not met at the HH point.** At `tt`, 27 °C, 5.50 V
-  the output stage has 111 device-terminal readings above 5.5 V, worst 5.651 V
-  ([record](../../sim/output_stage/records/20261220-084952-ba4317e.md) for the
-  count; [`design/output_stage.md`](../../design/output_stage.md) for the worst
-  value). The count was graded under the `|V_BS| ≤ 5.5 V` magnitude rule that
-  point 12 replaces, so it is a magnitude-rule count. It is a miss. #26 owns the circuit work. The selection that kept SOA.1 binding
-  there (`keep-soa1`, #15) was automated, not an operator ruling; ratifying
-  SOA.1 would confirm it.
-- **SOA.3, left `proposed`, has two recorded misses**, 0.404 V and 0.440 V
-  beyond its bounds on the unmerged UVLO benches (DR-0002 D3).
+- **SOA.1, original sizing (2026-12-20).** At `tt`, 27 °C, 5.50 V the
+  timing bench recorded 111 above-limit pairs and a 5.651 V peak with a
+  320 µm `MPP2`. The count used the magnitude rule for `VBS`.
+  [Original HH record](../../sim/output_stage/records/20261220-084952-ba4317e.md)
+- **SOA.1, selected sizing (240 µm `MPP2`, #26).** Under the same magnitude
+  rule, both #27 grids miss at **all 15 high-line points out of 45**. At each
+  of the 15 there are 111 above-limit pairs on timing and 119 on forced output.
+  At all 30 lower-supply points those records counted zero. Worst `|VGD|` on
+  `MNX` at `ff`, 125 °C, 5.50 V is 5.641081 V on timing and 5.663755 V on
+  forced output. #34 closed after its feedforward capacitor trial still
+  missed on both benches. The selected circuit was retained. DR-0004 proposes retaining the
+  5.5 V bound. #7 must report each integrated miss and meet its zero-violation
+  criterion. Operator disposition of #15 and #34 remains open.
+  [Grid peaks](../../sim/output_stage_sweep/records/20261229-eefc0fd-high-line-peaks.md) · [DR-0004](DR-0004-soa1-high-line.md)
+- **SOA.1 under the signed rule (point 12).** The original timing deck gives
+  seven violations at N0 and 118 at HH. For the selected sizing at `tt`,
+  27 °C, the timing and forced-output counts are 7 and 9 at N0, and 118 and
+  128 at HH. All four trace hashes match #27. The other 43 points on each
+  bench still need signed counts. Every magnitude-rule miss also violates
+  the signed rule, so the 15 high-line misses per bench stand.
+  The N0 UVLO ramp and dead-start benches, including their output-stage load,
+  give ten and eight respectively.
+  [Signed-terminal measurements](../../sim/output_stage_sweep/records/20261230-signed-soa1.md)
+- **SOA.3, left proposed.** DR-0002 D3 carries the UVLO tail excursions of
+  0.404 V and 0.440 V beyond the bounds. On the level-shifter fast fall,
+  `LATB` exceeds the upper bound by 0.172 V. #7 owns the whole-fall integrated
+  measurement. The operator must decide the SOA.1 and SOA.3 dispositions.
+  [DR-0002](DR-0002-soa3-power-down.md) · [Level-shifter power-down record](../../sim/level_shifter_powerdown/records/20261229-092823-d61ed7d.md)
 
 ## DR-0002 alongside an unratified SOA.3
 
@@ -241,16 +280,15 @@ fall), not the ±0.20 V values, which stay `proposed`. Fixing the window before
 
 ## Consequences
 
-- Points 12 and 13 change how SOA.1, SOA.2 and UVL.5 / NC-2 are graded.
-  Records graded against these rows under the superseded magnitude `VBS` and
-  undirected hold-low rules are owed a re-grade, when their traces are next
-  produced. That set includes the output-stage records
+- Points 12 and 13 change how SOA.1, SOA.2, UVL.5, UVL.8 and NC-2 are
+  graded. The [signed re-grade](../../sim/output_stage_sweep/records/20261230-signed-soa1.md)
+  supplements the original timing records
   [`20261220-084914-385f0fa`](../../sim/output_stage/records/20261220-084914-385f0fa.md)
-  (`soa_violations` 0 at `tt`, 27 °C, 5.00 V) and
-  [`20261220-084952-ba4317e`](../../sim/output_stage/records/20261220-084952-ba4317e.md)
-  (`soa_violations` 111 at HH). Both are magnitude-rule counts, so the 0 is not
-  evidence that the signed rule passes. It also includes every other record
-  whose `VBS` was graded by magnitude.
-- Records graded against the rest of the 19 rows need no re-grading unless a
-  later record supersedes a row.
+  and [`20261220-084952-ba4317e`](../../sim/output_stage/records/20261220-084952-ba4317e.md).
+  Other traces graded with magnitude-only `VBS` or the earlier clamp windows
+  are owed a re-grade when recovered or reproduced. Preserve the original
+  records, rules and coverage alongside each new readout.
+- IN.3, IQ.1 and IQ.2 need the cross-pair coverage in point 15. A mismatch
+  record using shared draws for independent devices needs new samples under
+  point 16 before it can grade the statistical UVLO bounds.
 - Records graded against the 18 `proposed` rows may have to be graded again.

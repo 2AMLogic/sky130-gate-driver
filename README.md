@@ -72,10 +72,10 @@ using sky130, not just this repo.
 | UVL.2 | UVLO hysteresis `V_HYS` | ≥ 150 mV, every point; ≤ 350 mV so that `V_UVLO,F` ≥ 3.25 V | — | proposed |
 | UVL.3 | Statistical ceiling | `V_UVLO,R`: mean + 3·`sigma_upper` ≤ 4.40 V at every point | — | **RATIFIED** |
 | UVL.4 | No lock-out at low line | at `VDDH` = 4.50 V, `IN` high drives `OUT` ≥ 0.9·`VDDH`, every point and every MC sample | — | **RATIFIED** |
-| UVL.5 | Held low under UVLO | with `IN` high, `OUT` < 0.2 V before first release at `V_UVLO,R` on the rise and while `VDDH` < `V_UVLO,F` on the fall | — | **RATIFIED** |
+| UVL.5 | Held low under UVLO | with `IN` high, `OUT` < 0.2 V through the rising clamp boundary and from the falling clamp boundary (§5) | — | **RATIFIED** |
 | UVL.6 | UVLO response `t_UVLO` | ≤ 500 ns, every point | ≤ 250 ns | **RATIFIED** |
 | UVL.7 | Independence of `VDDL` | `V_UVLO,R` moves ≤ ±50 mV over the three `VDDL` levels | — | proposed |
-| UVL.8 | Start-up state | from any initial condition, including an unstarted reference, `OUT` < 0.2 V until `VDDH` passes that point's `V_UVLO,R` | — | **RATIFIED** |
+| UVL.8 | Start-up state | from any initial condition, including an unstarted reference, `OUT` < 0.2 V through the rising clamp boundary, then a single release edge (§5) | — | **RATIFIED** |
 | FS.1 | `VDDL` absent | `VDDL` = 0 V: `OUT` < 0.2 V (peak) | — | **RATIFIED** |
 | FS.2 | `IN` current, `VDDL` absent | ≤ 10 µA at `IN` = 1.98 V | — | proposed |
 | IQ.1 | Quiescent current, `I_VDDH` | ≤ 80 µA, every point, `IN` = 0 and `IN` = `VDDL` | ≤ 40 µA at N0 | **RATIFIED** |
