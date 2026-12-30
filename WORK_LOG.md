@@ -6,8 +6,14 @@ Chronological record of merged pull requests and closed issues.
 
 ### 2026-12-29
 
+- **PR #46**: Record the powered and fail-safe level-shifter P45 matrices
+- **PR #44**: test: high-line SOA.1 peak voltage and node at all 15 P45 points (#34)
+- **PR #12**: feat: add fail-safe level shifter netlist and component bench
 - **PR #41**: test: record the 5.50 V output-stage capacitor trial
 - **PR #16**: feat: add cold-safe VDDH UVLO supervisor with P45 benches
+- **Issue #42** (closed): Record the powered level-shifter P45 matrix
+- **Issue #34** (closed): Output stage: SOA.1 misses at every 5.50 V point of grid P45
+- **Issue #4** (closed): Implement the SKY130 fail-safe 1.8 V to 5 V level shifter
 
 ### 2026-12-26
 
