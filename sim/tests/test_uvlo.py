@@ -127,6 +127,48 @@ class Evaluate(unittest.TestCase):
         self.assertIn("out_peak_below_release_v", failed)
         self.assertIn("hold_low_violations", failed)
 
+    def test_finite_edges_and_clamp_faults_are_independent_of_trace_resolution(self):
+        # A 1 V/ms triangle, with 2 ns output transitions on each half.
+        # The 0.3 V samples lie on the straight edges of the coarse trace.
+        clean = [(0, 0), (3998, 0), (4000, 0), (4000.002, 1), (4500, 4.5),
+                 (5500, 5.5), (7200, 1), (7200.002, 0), (7202, 0), (11000, 0)]
+        for name, fault in (
+            ("clean", []),
+            ("strict clamp", [(3998.5, 0.2), (3998.6, 0)]),
+            ("pre-release glitch inside 1 mV", [(3999.8, 0.3), (3999.9, 0)]),
+            ("false first trip", [(3999.8, 0.7), (3999.9, 0)]),
+            ("post-trip rebound inside 1 mV", [(7200.3, 0.3), (7200.4, 0)]),
+        ):
+            for refinement in ([], [(4000.0006, 0.3), (7200.0014, 0.3)]):
+                points = sorted(clean + fault + refinement)
+                t = [us * 1e-6 for us, _ in points]
+                rail = [min(us, 11000 - us) * 1e-3 for us, _ in points]
+                out = [value for _, value in points]
+                traces = {node: [0.0] * len(t) for node in uvlo.node_names()}
+                traces.update(vddh=rail, out=out, en=out)
+                traces.update({branch: [0.0] * len(t) for branch in ("i_vddh", "i_p1", "i_p2", "i_p3")})
+                with self.subTest(name=name, refined=bool(refinement)):
+                    result = uvlo.evaluate(t, traces, 5.5)
+                    self.assertEqual(result["hold_low_violations"] > 0, bool(fault))
+                    if name == "clean":
+                        self.assertAlmostEqual(result["v_uvlo_rising_v"], 4.000001, places=9)
+                        self.assertAlmostEqual(result["v_uvlo_falling_v"], 3.799999, places=9)
+
+    def test_clamp_boundary_is_interpolated_even_when_no_sample_lands_there(self):
+        t, traces = ramp()
+        # Spread the falling edge over 20 us: OUT is still above 0.2 V
+        # at the guaranteed clamp boundary 1 mV below the 0.5 V trip.
+        for i in range(7240, 7261):
+            traces["out"][i] = (7260 - i) * 0.1
+        # Keeping just the ends of this linear edge leaves the next raw
+        # clamped sample at 0 V. Its interpolated boundary is still 0.4 V.
+        for skip in (range(0), range(7241, 7260)):
+            keep = [i for i in range(len(t)) if i not in skip]
+            signals = {name: [v[i] for i in keep] for name, v in traces.items()}
+            result = uvlo.evaluate([t[i] for i in keep], signals, 5.0)
+            self.assertAlmostEqual(result["out_peak_below_release_v"], 0.4, places=8)
+            self.assertGreater(result["hold_low_violations"], 0)
+
     def test_pnp_density_limits_in_both_manifests(self):
         point = PvtPoint(CORNERS["tt"], 27.0, 5.0)
         t, traces = ramp()

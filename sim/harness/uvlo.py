@@ -58,12 +58,10 @@ LOAD_PATH = os_mod.DUT_PATH
 
 GND = "0"
 #: spec section 3.4, SOA.1 (``*_g5v0d10v5``): every MOSFET of both blocks is a 5 V one.
-LIMITS_5V: dict[str, float] = os_mod.LIMITS_5V
 RAIL_MARGIN_V = os_mod.RAIL_MARGIN_V
 #: spec UVL.5 / UVL.8 / NC-2 hold-low bound on OUT, volts.
 HOLD_LOW_V = 0.2
-#: Allow 1 mV around the interpolated OUT crossing for the finite switching
-#: edge. This is one maximum 1 us step on the spec's 1 V/ms ramp.
+#: Spec §5: rail interval between the guaranteed clamp and each 0.5 V trip.
 HOLD_LOW_GUARD_V = 0.001
 #: SOA.3 is checked while VDDH is at or above this level: the reference
 #: regulates from about 1.75 V, and below 2 V the ramp is collapsing the rail
@@ -274,7 +272,7 @@ def soa_summary(t, traces: dict[str, list[float]]) -> tuple[int, int, float, int
     that block's SOA.3 assessment, not this one's.
     """
     uvlo, load = devices()
-    violations = len(gd.soa_check(t, traces, uvlo + load, {d.name: LIMITS_5V for d in uvlo + load}))
+    violations = len(gd.soa_check(t, traces, uvlo + load, os_mod.terminal_limits(uvlo + load)))
     count, _, tail = _off_rail(uvlo, traces["vddh"], traces)
     load_count, load_worst, _ = _off_rail(load, traces["vddh"], traces)
     return violations, count, tail, load_count, load_worst
@@ -293,16 +291,55 @@ def _first_index(rail: list[float], stop: int, level: float) -> int:
     raise BenchError(f"VDDH never reaches {level:g} V on the rising ramp (peak {max(rail):g} V)")
 
 
+def _clamp_readout(t, rail, out, en, peak, thresholds):
+    """Grade both closed clamp windows and the finite edges of a commanded-on ramp."""
+    signals = {"out": out, "en": en}
+    halves = (
+        (t[:peak + 1], rail[:peak + 1], thresholds.v_rising, thresholds.t_rising, True),
+        (t[peak:], rail[peak:], thresholds.v_falling, thresholds.t_falling, False),
+    )
+    low_times, low_out, low_en = [], [], []
+    violations = 0
+    for times, supply, trip_v, trip_t, rising in halves:
+        clamp_v = trip_v - HOLD_LOW_GUARD_V
+        if sum(v < clamp_v for v in supply) < 2:
+            raise BenchError("fewer than two samples in a guaranteed hold-low window")
+        boundary = gd._crossing_times(times, supply, clamp_v, rising)
+        if not boundary:
+            raise BenchError("ramp does not cover the guaranteed hold-low window")
+        clamp_t = boundary[0]
+        window = (t[0], clamp_t) if rising else (clamp_t, t[-1])
+        clamp_times, clamp = gd.crop(t, signals, *window)
+        low_times.extend(clamp_times)
+        low_out.extend(clamp["out"])
+        low_en.extend(clamp["en"])
+
+        # Read both transitions from the clamped end toward the 0.5 V trip.
+        # A separate excursion above the clamp, even inside the 1 mV interval,
+        # cannot be part of the monotonic release (or reassertion) edge.
+        edge_window = (clamp_t, trip_t) if rising else (trip_t, clamp_t)
+        _, transition = gd.crop(t, {"out": out}, *edge_window)
+        edge = transition["out"] if rising else transition["out"][::-1]
+        violations += any(a >= HOLD_LOW_V and b < a for a, b in zip(edge, edge[1:]))
+
+    # An early pulse through 0.5 V cannot designate itself the release.
+    violations += any(
+        value < gd.UVLO_OUT_ENABLE_V for time, value in zip(t, out)
+        if thresholds.t_rising < time < thresholds.t_falling
+    )
+    violations += len(gd.hold_low_check(low_times, low_out, v_max=HOLD_LOW_V))
+    return max(low_out), max(low_en), violations
+
+
 def evaluate(t, traces: dict[str, list[float]], vdd_point: float) -> dict[str, float]:
     """Derived measurements for one PVT point, from its exported traces.
 
     The release and drop-out levels come from
     :func:`gate_driver.uvlo_thresholds` on the driver's OUT (the output
-    stage's, driven by ``EN``). OUT and EN are then read over every sample
-    at which VDDH sits below the release level less
-    :data:`HOLD_LOW_GUARD_V`, on both
-    halves of the ramp: that is spec UVL.5 / UVL.8 and NC-2. OUT at the low
-    line is read where the rising ramp first reaches 4.50 V (UVL.4), and the
+    stage's, driven by ``EN``). The clamp and its transitions on both
+    halves are checked by :func:`_clamp_readout` (UVL.5 / UVL.8 / NC-2).
+    OUT at the low line is read where the rising ramp first reaches 4.50 V
+    (UVL.4), and the
     quiescent current, the reference and the pnp emitter currents where it
     first reaches the point's own supply level.
     """
@@ -310,14 +347,7 @@ def evaluate(t, traces: dict[str, list[float]], vdd_point: float) -> dict[str, f
     rail, out, en = traces["vddh"], traces["out"], traces["en"]
     thresholds = gd.uvlo_thresholds(t, rail, out)
     peak = max(range(len(rail)), key=rail.__getitem__)
-    rising = [i for i in range(peak + 1) if rail[i] < thresholds.v_rising - HOLD_LOW_GUARD_V]
-    falling = [i for i in range(peak, len(rail)) if rail[i] < thresholds.v_falling - HOLD_LOW_GUARD_V]
-    if len(rising) < 2 or len(falling) < 2:
-        raise BenchError("fewer than two samples below the release level on a ramp half")
-    low = [out[i] for i in rising] + [out[i] for i in falling]
-    low_t = [t[i] for i in rising] + [t[i] for i in falling]
-    out_peak = max(low)
-    en_peak = max(max(en[i] for i in rising), max(en[i] for i in falling))
+    out_peak, en_peak, hold_violations = _clamp_readout(t, rail, out, en, peak, thresholds)
     low_line = out[_first_index(rail, peak, LOW_LINE_V)]
     at = _first_index(rail, peak, vdd_point)
     current = traces["i_vddh"][at]
@@ -327,7 +357,7 @@ def evaluate(t, traces: dict[str, list[float]], vdd_point: float) -> dict[str, f
     return {
         **thresholds.as_dict(),
         "out_peak_below_release_v": out_peak,
-        "hold_low_violations": float(len(gd.hold_low_check(low_t, low, v_max=HOLD_LOW_V))),
+        "hold_low_violations": float(hold_violations),
         "en_peak_below_release_v": en_peak,
         "out_at_low_line_v": low_line,
         "low_line_violations": float(

@@ -37,8 +37,14 @@ POWERDOWN = "level_shifter_powerdown"
 FALL_NODES = ("vhi", "latb", "outb", "mid", "out")
 # The power-down deck ramps 0 -> 5.5 V -> 0 at 1 V/us.
 FALL_PEAK_V, FALL_START_S, FALL_END_S = 5.5, 5.5e-6, 11e-6
-HV_LIMITS = {"gs": 5.5, "gd": 5.5, "ds": 11.0, "bs": 5.5}
+HV_LIMITS = {"gs": 5.5, "gd": 5.5, "ds": 11.0}
 LV_LIMITS = dict.fromkeys(HV_LIMITS, 1.95)
+MOS_LIMITS = {
+    "nfet_g5v0d10v5": {**HV_LIMITS, "bs": (-5.5, 0.0)},
+    "pfet_g5v0d10v5": {**HV_LIMITS, "bs": (0.0, 5.5)},
+    "nfet_01v8": {**LV_LIMITS, "bs": (-1.95, 0.30)},
+    "pfet_01v8": {**LV_LIMITS, "bs": (-0.10, 1.95)},
+}
 FLOATING = re.compile(
     r"singular matrix|floating node|no dc path|dc path to ground|undefined value|timestep too small",
     re.IGNORECASE,
@@ -61,11 +67,10 @@ def terminals(dut, instance, ports):
         model = fields[model_index].removeprefix("sky130_fd_pr__")
         if model in {"res_xhigh_po", "cap_mim_m3_1"}:
             continue
-        family = model.split("_", 1)[-1]
-        if model_index != 5 or family not in {"g5v0d10v5", "01v8"}:
+        if model_index != 5 or model not in MOS_LIMITS:
             raise ValueError(f"No terminal rules for {fields[0]} {model}")
         drain, gate, source, body = (ports.get(pin, f"{instance}.{pin}") for pin in fields[1:5])
-        devices.append((gd.Device(f"{instance}.{fields[0]}", gate, drain, source, body), family))
+        devices.append((gd.Device(f"{instance}.{fields[0]}", gate, drain, source, body), model))
     if not devices:
         raise ValueError("Empty DUT device list")
     return devices
@@ -106,23 +111,23 @@ def stress(t, v, groups, *, op=False):
     for pins, group, low_nodes in groups:
         hv_nodes = set()
         devices = [dev for dev, _ in group]
-        limits = {dev.name: HV_LIMITS if family == "g5v0d10v5" else LV_LIMITS for dev, family in group}
+        limits = {dev.name: MOS_LIMITS[model] for dev, model in group}
         # Only a difference physically wired across VDDL and ground tracks that
         # rail by construction. An independent IN pulse never qualifies.
         tracking = {
             (dev.name, term)
-            for dev, family in group
-            if family == "01v8"
+            for dev, model in group
+            if model.endswith("_01v8")
             for term, a, b in dev.terminal_pairs()
-            if pins["vddl"] != "0" and {a, b} == {pins["vddl"], "0"}
+            if term != "bs" and pins["vddl"] != "0" and {a, b} == {pins["vddl"], "0"}
         }
         for hit in gd.soa_check(t, v, devices, limits, operating_point=op):
             if (hit.device, hit.terminal) in tracking and hit.v_peak <= 1.98:
                 exceptions += 1
             else:
                 violations += 1
-        for dev, family in group:
-            if family == "g5v0d10v5":
+        for dev, model in group:
+            if model.endswith("_g5v0d10v5"):
                 hv_nodes.update((dev.drain, dev.source))
         hv_nodes -= {"0", pins["vddh"], pins["vddl"], *low_nodes}
         rail += sum(

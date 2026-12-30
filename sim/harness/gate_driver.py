@@ -524,8 +524,8 @@ def hold_low_check(
     The peak is taken over every sample -- ramp transients and one-sample
     glitches included, never a settled value -- and must be below ``v_max``
     (0.2 V in spec FS.1 / UVL.5, supplied by the caller). Crop to the interval
-    being checked (:func:`crop`). For UVL.5 / NC-2, check the rise before
-    first release and the fall below ``V_UVLO,F`` separately.
+    being checked (:func:`crop`). For UVL.5 / NC-2, include the interpolated
+    endpoints of the guaranteed clamp windows defined in spec §5.
     """
     times, traces = _validated(t, {"v_out": v_out})
     v_max = _positive(v_max, "v_max")

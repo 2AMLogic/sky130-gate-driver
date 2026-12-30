@@ -260,6 +260,11 @@ def node_names(slug: str) -> list[str]:
     return list(dict.fromkeys(out))
 
 
+def terminal_limits(table):
+    """SOA.1 limits for output-stage and UVLO devices with rail-tied bodies."""
+    return {d.name: {**LIMITS_5V, "bs": BODY_LIMITS_5V[d.body]} for d in table}
+
+
 def soa_summary(
     t, traces: dict[str, list[float]], slug: str, instance: str,
     extra: tuple[tuple[str, str, str, str, str], ...] = (),
@@ -268,8 +273,7 @@ def soa_summary(
     the whole trace. Limits are supplied per device and terminal; nothing is
     inferred from a device name."""
     table = devices(slug, instance, extra)
-    limits = {d.name: {**LIMITS_5V, "bs": BODY_LIMITS_5V[d.body]} for d in table}
-    violations = len(gd.soa_check(t, traces, table, limits))
+    violations = len(gd.soa_check(t, traces, table, terminal_limits(table)))
     nodes = {node for d in table for _, a, b in d.terminal_pairs() for node in (a, b)} - {GND}
     gd._validated(t, {name: traces[name] for name in [*sorted(nodes), "vddh"]})
     rail = traces["vddh"]

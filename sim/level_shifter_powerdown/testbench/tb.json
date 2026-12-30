@@ -65,7 +65,7 @@
     "record_kind": "corner-matrix",
     "extra": {
       "Load": "100 fF to ground per output on every DUT instance",
-      "SOA limits": "Each g5v0d10v5 MOS: |VGS|, |VGD| and |VBS| \u2264 5.5 V, |VDS| \u2264 11 V. High-domain nodes within \u22120.20 V to VDDH + 0.20 V. All MOS use thick oxide. No SOA.2 exceptions apply.",
+      "SOA limits": "Each g5v0d10v5 MOS: |VGS| and |VGD| \u2264 5.5 V, |VDS| \u2264 11 V. Signed VBS in [-5.5, 0] V for NMOS and [0, 5.5] V for PMOS. High-domain nodes within \u22120.20 V to VDDH + 0.20 V. All MOS use thick oxide. No SOA.2 exceptions apply.",
       "fall margins": "*_fall_over_v is the largest Vnode - VDDH(t) from 5.5 us to 11 us over both instances. fall_under_v is the largest excursion below ground. soa_rail_violations counts node-samples over the whole trace."
     },
     "notes": [

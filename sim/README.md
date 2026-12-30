@@ -126,7 +126,7 @@ source peak of zero or less and fails its bound.
 | `Q_ST` | `shoot_through_charge` | integral of `max(0, min(i_pullup, i_pulldown)) dt`: the charge through both output devices at once, per edge window |
 | `V_UVLO` rising / falling | `uvlo_thresholds` | the `VDDH` at which OUT first exceeds, and drops back below, 0.5 V on a commanded-on rise-then-fall ramp |
 | `V_HYS` | `UvloThresholds.hysteresis_v` | rising threshold minus falling threshold |
-| Peak `OUT` | `hold_low_check` | the maximum over every sample of the interval handed in, transients included |
+| Peak `OUT` | `hold_low_check` | the maximum over the full supplied interval, transients included. The UVLO benches include the interpolated clamp boundaries and check each transition per spec §5. |
 
 A wrong-signed current into an on-resistance is an error, not a large
 resistance: it means the input is on the wrong side or the probe is reversed.

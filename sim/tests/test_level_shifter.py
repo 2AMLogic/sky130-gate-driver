@@ -47,13 +47,25 @@ class ComponentTests(unittest.TestCase):
     def test_independent_input_is_never_a_rail_tracking_exception(self):
         mos = ls.gd.Device("m", "in", "vddl", "0", "0")
         pins = {"vddl": "vddl", "vddh": "vddh"}
-        groups = [(pins, [(mos, "01v8")], set())]
+        groups = [(pins, [(mos, "nfet_01v8")], set())]
         v = {"0": [0, 0], "in": [0, 1.97], "vddl": [1.98, 1.98], "vddh": [5, 5]}
         # GD peaks at 1.98 on the independent input, GS at 1.97.
         # Only DS is wired directly across VDDL and ground.
         self.assertEqual(ls.stress([0, 1], v, groups), (2, 1, 0))
         v["vddl"] = [2, 2]
         self.assertEqual(ls.stress([0, 1], v, groups), (3, 0, 0))
+
+    def test_signed_body_limits_follow_model_polarity_at_dc(self):
+        # PMOS source/body can both be internal nodes. A body bias may fail
+        # even when all four terminal differences have small magnitudes.
+        pins = {"vddl": "vddl", "vddh": "vddh", "gnd": "0"}
+        for model, body_v in (("nfet_g5v0d10v5", 0.05), ("pfet_g5v0d10v5", -0.05),
+                              ("nfet_01v8", 0.31), ("pfet_01v8", -0.11)):
+            with self.subTest(model=model):
+                dut = f"XM GND GND GND WELL sky130_fd_pr__{model}"
+                group = ls.terminals(dut, "xdut", pins)
+                voltages = {"0": [0], "xdut.well": [body_v], "vddh": [5]}
+                self.assertEqual(ls.stress([0], voltages, [(pins, group, set())], op=True), (1, 0, 0))
 
     def test_rail_check_grades_high_domain_nodes_only(self):
         tb = ls.load(ls.SIM_DIR / ls.LOGIC)
