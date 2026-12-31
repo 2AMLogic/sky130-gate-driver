@@ -46,7 +46,7 @@ from . import output_stage as os_mod
 from . import report as report_mod
 from . import runner
 from . import toolchain as toolchain_mod
-from .corners import build_grid, parse_corner_list, resolve_corners, supply_points
+from .corners import build_grid, parse_corner_list, parse_levels, resolve_corners, supply_points
 from .pdk import Pdk, find_pdk
 from .runner import NgspiceMissing, ngspice_version, run_point
 from .testbench import freeze, load
@@ -495,10 +495,6 @@ def collect_batch(report: dict, outdir: Path, points, vdd_of: dict[str, float], 
     return results
 
 
-def _levels(text: str | None, default: float) -> list[float]:
-    return os_mod._levels(text, default)
-
-
 def _preflight(pdk: Pdk):
     """Toolchain pins against this host: ``(ngspice version, pins, drifts)``."""
     ngspice = ngspice_version()
@@ -555,8 +551,8 @@ def run(
     """Run a single local point (N0 by default) through the core's runner, recording it when ``write``."""
     tb = load(SIM_DIR / experiment)
     selected = resolve_corners(parse_corner_list("tt" if corners is None else corners))
-    temperatures = _levels(temps, 27.0)
-    voltages = _levels(supplies, tb.nominal_supply_v)
+    temperatures = parse_levels(temps, 27.0)
+    voltages = parse_levels(supplies, tb.nominal_supply_v)
     if len(selected) != 1 or len(temperatures) != 1 or len(voltages) != 1:
         print("error: local component benches take one PVT point; submit grids with "
               "python3 -m harness.uvlo grid (klt sim on the batch fleet)", file=sys.stderr)

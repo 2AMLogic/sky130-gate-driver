@@ -142,6 +142,19 @@ def parse_corner_list(text: str) -> list[str]:
     return names
 
 
+def parse_levels(text: str | None, default: float) -> list[float]:
+    """Parse a comma-separated ``--temps`` / ``--supplies`` value.
+
+    ``None`` (flag omitted) means ``[default]``.
+    """
+    if text is None:
+        return [default]
+    try:
+        return [float(part) for part in text.split(",")]
+    except ValueError as exc:
+        raise ValueError(f"expected comma-separated numbers, got {text!r}") from exc
+
+
 def select_corner_names(
     cli_names: list[str] | tuple[str, ...] | None,
     manifest_names: list[str] | tuple[str, ...] | None,
