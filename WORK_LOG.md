@@ -4,6 +4,11 @@ Chronological record of merged pull requests and closed issues.
 
 ## Entries
 
+### 2026-12-31
+
+- **PR #48**: Share PVT override parsing in corners and remove UVLO's forwarding wrapper
+- **Issue #45** (closed): Share PVT override parsing in corners and remove UVLO’s forwarding wrapper
+
 ### 2026-12-29
 
 - **PR #46**: Record the powered and fail-safe level-shifter P45 matrices
