@@ -58,7 +58,7 @@ from pathlib import Path
 from . import cli
 from . import gate_driver as gd
 from . import report as report_mod
-from .corners import build_grid, check_unique_artifact_ids, parse_corner_list, resolve_corners
+from .corners import build_grid, check_unique_artifact_ids, parse_corner_list, parse_levels, resolve_corners
 from .pdk import Pdk, find_pdk
 from .runner import NgspiceMissing, PointResult, absolute_path, compose_deck, run_point
 from .testbench import freeze, load
@@ -478,15 +478,6 @@ def evaluate_traces(
     return out
 
 
-def _levels(text: str | None, default: float) -> list[float]:
-    if text is None:
-        return [default]
-    try:
-        return [float(part) for part in text.split(",")]
-    except ValueError as exc:
-        raise ValueError(f"expected comma-separated numbers, got {text!r}") from exc
-
-
 def run(
     slug: str,
     corners: str | None = None,
@@ -499,8 +490,8 @@ def run(
     """Run a single local point (N0 by default), recording it when ``write``."""
     tb = load(SIM_DIR / slug)
     selected = resolve_corners(parse_corner_list("tt" if corners is None else corners))
-    temperatures = _levels(temps, 27.0)
-    voltages = _levels(supplies, tb.nominal_supply_v)
+    temperatures = parse_levels(temps, 27.0)
+    voltages = parse_levels(supplies, tb.nominal_supply_v)
     if len(selected) != 1 or len(temperatures) != 1 or len(voltages) != 1:
         print("error: local component benches take one PVT point; render the grid with "
               "`render` and submit it with klt sim --wait-for-capacity 600", file=sys.stderr)
