@@ -636,7 +636,48 @@ class SoaTests(unittest.TestCase):
         tied_body = Device("MN", gate="v_gn", drain="v_out", source="gnd", body="gnd")
         with self.assertRaisesRegex(gd.MissingLimitError, "MN bs: no explicit limit"):
             gd.soa_check(times, traces, [tied_body], {"MN": G5V0D10V5})
-        self.assertEqual(gd.soa_check(times, traces, [tied_body], {"MN": {**G5V0D10V5, "bs": 5.5}}), [])
+        self.assertEqual(
+            gd.soa_check(times, traces, [tied_body], {"MN": {**G5V0D10V5, "bs": (-5.5, 0.0)}}),
+            [],
+        )
+        for invalid in (5.5, (-5.5,), (0.0, -5.5), (-5.5, True), (float("-inf"), 0.0)):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(gd.MissingLimitError, "MN bs:"):
+                gd.soa_check(times, traces, [tied_body], {"MN": {**G5V0D10V5, "bs": invalid}})
+
+    def test_body_range_checks_both_signed_extrema(self):
+        times = [0, NS, 2 * NS, 3 * NS]
+        for name, lower, upper in (
+            ("5 V NMOS", -5.5, 0.0),
+            ("5 V PMOS", 0.0, 5.5),
+            ("1.8 V NMOS", -1.95, 0.3),
+            ("1.8 V PMOS", -0.1, 1.95),
+        ):
+            device = Device(name, gate="gnd", drain="gnd", source="gnd", body="body")
+            limits = {name: {"gs": 1.0, "gd": 1.0, "ds": 1.0, "bs": (lower, upper)}}
+            traces = {"gnd": [0.0] * 4, "body": [0.0, lower, upper, 0.0]}
+            with self.subTest(device=name, case="inclusive endpoints"):
+                self.assertEqual(gd.soa_check(times, traces, [device], limits), [])
+            for index, bound, excursion, direction in (
+                (1, lower, lower - 0.125, "below"),
+                (2, upper, upper + 0.125, "above"),
+            ):
+                with self.subTest(device=name, direction=direction):
+                    body = traces["body"].copy()
+                    body[index] = excursion
+                    (violation,) = gd.soa_check(times, {**traces, "body": body}, [device], limits)
+                    self.assertEqual(
+                        (violation.device, violation.terminal, violation.v_peak,
+                         violation.limit_v, violation.t_peak),
+                        (name, "bs", excursion, bound, times[index]),
+                    )
+                    self.assertIn(direction, str(violation))
+
+    def test_body_stress_retains_peak_magnitude_for_diagnostics(self):
+        times = [0, NS, 2 * NS]
+        device = Device("MN", gate="gnd", drain="gnd", source="gnd", body="body")
+        traces = {"gnd": [0.0] * 3, "body": [0.0, -5.5, 0.125]}
+        body_stress = stresses_of(times, traces, [device])[("MN", "bs")]
+        self.assertEqual((body_stress.v_peak, body_stress.t_peak), (5.5, NS))
 
     def test_malformed_device_lists_and_nodes_are_refused(self):
         times, traces = output_stage_traces()

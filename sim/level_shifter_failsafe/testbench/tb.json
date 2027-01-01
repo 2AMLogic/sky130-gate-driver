@@ -82,7 +82,7 @@
     "extra": {
       "Load": "100 fF to ground per output on every DUT instance",
       "i_vddh_absent_a": "Total of the three DUT copies on one VDDH source, not a per-instance current. Time average over the transient, so it includes charging current",
-      "SOA limits": "Each g5v0d10v5 MOS: |VGS|, |VGD| and |VBS| ≤ 5.5 V, |VDS| ≤ 11 V. High-domain nodes within −0.20 V to VDDH + 0.20 V. All MOS use thick oxide. No SOA.2 exceptions apply."
+      "SOA limits": "Each g5v0d10v5 MOS: |VGS| and |VGD| ≤ 5.5 V, |VDS| ≤ 11 V. Signed VBS in [-5.5, 0] V for NMOS and [0, 5.5] V for PMOS. High-domain nodes within −0.20 V to VDDH + 0.20 V. All MOS use thick oxide. No SOA.2 exceptions apply."
     },
     "notes": [
       "Run with python3 -m sim.harness.level_shifter. Derived measurements replace the scalar placeholders after each trace is read."

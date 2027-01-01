@@ -69,7 +69,9 @@ DUT_PATH = REPO_ROOT / "design" / "output_stage.spice"
 
 GND = "0"
 #: spec section 3.4, SOA.1 (``*_g5v0d10v5``): every DUT device is a 5 V one.
-LIMITS_5V: dict[str, float] = {"gs": 5.5, "gd": 5.5, "ds": 11.0, "bs": 5.5}
+LIMITS_5V = {"gs": 5.5, "gd": 5.5, "ds": 11.0}
+#: In this DUT, NMOS bodies are tied to ground and PMOS bodies to VDDH.
+BODY_LIMITS_5V = {GND: (-5.5, 0.0), "vddh": (0.0, 5.5)}
 RAIL_MARGIN_V = 0.20
 #: spec DRV.1: the reference load on OUT, farads.
 LOAD_F = 1e-9
@@ -258,6 +260,11 @@ def node_names(slug: str) -> list[str]:
     return list(dict.fromkeys(out))
 
 
+def terminal_limits(table):
+    """SOA.1 limits for output-stage and UVLO devices with rail-tied bodies."""
+    return {d.name: {**LIMITS_5V, "bs": BODY_LIMITS_5V[d.body]} for d in table}
+
+
 def soa_summary(
     t, traces: dict[str, list[float]], slug: str, instance: str,
     extra: tuple[tuple[str, str, str, str, str], ...] = (),
@@ -266,7 +273,7 @@ def soa_summary(
     the whole trace. Limits are supplied per device and terminal; nothing is
     inferred from a device name."""
     table = devices(slug, instance, extra)
-    violations = len(gd.soa_check(t, traces, table, {d.name: LIMITS_5V for d in table}))
+    violations = len(gd.soa_check(t, traces, table, terminal_limits(table)))
     nodes = {node for d in table for _, a, b in d.terminal_pairs() for node in (a, b)} - {GND}
     gd._validated(t, {name: traces[name] for name in [*sorted(nodes), "vddh"]})
     rail = traces["vddh"]
